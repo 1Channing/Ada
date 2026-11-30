@@ -1383,5 +1383,54 @@ console.log('\n=== SUZUKI BELGIQUE (27/11) : HOUMAN (allwheels), GSL (jetcards),
     && sw?.status === 'sold' && sw?.price == null && sw?.gearbox === 'Automatique', 'Delfosse : prix, km, année, boîte, marque et modèle lisibles ; « Vendue » = vendue (pas « prix sur demande »)', [sx, sw]);
 }
 
+console.log('\n=== FRANCE (30/11) : GEMY, SITE NEXT.JS « BEE2LINK » LU PAR SON API GRAPHQL PUBLIQUE (bee2link) ===\n');
+{
+  const dsg = await import('../worker/dealerStock');
+  // Page réelle (gemy.fr/vehicules/occasion, 30/11) réduite : aucune voiture dans le HTML, filtre dans le composant « SEARCH_RESULTS ».
+  const next = { props: { pageProps: { pageData: { pageType: 'CAR_RESULT', template: { sections: [{ columns: [{ components: [{ __typename: 'SearchResultComponent', type: 'SEARCH_RESULTS',
+    data: { result: { vehicleTags: [], vehicleTypes: ['PRIVATE_VEHICLE', 'UTILITY_VEHICLE'], vehicleSellCategories: ['USED', 'DISPLAY'] } } }] }] }] } }, websiteVariables: { baseDomain: 'www.gemy.test' } } }, page: '/vehicules/occasion' };
+  const url = 'https://www.gemy.test/vehicules/occasion';
+  pages[url] = `<html><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">${JSON.stringify(next).replace(/"pageType":"CAR_RESULT"/, '"pageType":"CAR_RESULT"')}</script></body></html>`;
+  const gv = (id: string, o: Record<string, unknown> = {}) => ({ id: `x${id}`, bee2linkId: id, type: 'PRIVATE_VEHICLE', price: 20690, energy: 'HYBRID', transmission: 'SEQUENTIAL', registrationDate: '2023-09-25T00:00:00.000Z',
+    mileage: 18166, brand: 'RENAULT', model1: 'CLIO V', model2: 'CLIO V', groupModel2: 'CLIO V', version: 'Clio E-Tech full hybrid 145', finish: 'Evolution', releaseYear: '2024', sellCategory: 'USED',
+    photos: [{ url: `https://file-render.test/${id}_1`, template: '1' }, { url: `https://file-render.test/${id}_2`, template: '2' }], ...o });
+  const api = 'https://www.gemy.test/graphql';
+  // 101 voitures : 100 sur la première réponse, la 101e sur la seconde (« offset » 100).
+  pages[`${api} ${dsg.bee2linkBody('www.gemy.test', ['USED', 'DISPLAY'], ['PRIVATE_VEHICLE', 'UTILITY_VEHICLE'], 0, 100)}`] = JSON.stringify({ data: { searchVehicle: { total: 101, vehicles: Array.from({ length: 100 }, (_, i) => gv(String(300000 + i), i === 0
+    ? { brand: 'CITROEN', model2: 'C3 AIRCROSS', version: 'PureTech 110 S&S BVM6 Shine', transmission: 'MANUAL', energy: 'UNLEADED', price: 14990, sellCategory: 'DISPLAY' }
+    : i === 1 ? { brand: 'DS', model2: 'DS 7', version: 'E-Tense 300', transmission: null, price: null } : {})) } } });
+  pages[`${api} ${dsg.bee2linkBody('www.gemy.test', ['USED', 'DISPLAY'], ['PRIVATE_VEHICLE', 'UTILITY_VEHICLE'], 100, 100)}`] = JSON.stringify({ data: { searchVehicle: { total: 101, vehicles: [gv('399999')] } } });
+  ok(dsg.detectDealerProvider(pages[url]) === 'bee2link', 'GEMY : page Next.js « CAR_RESULT » d\'un site Bee2Link reconnue (bee2link)');
+  const g = await dsg.fetchDealerStock(url);
+  const c3 = g.vehicles.find((v) => v.external_id === '300000'), ds7 = g.vehicles.find((v) => v.external_id === '300001'), clio = g.vehicles.find((v) => v.external_id === '399999');
+  ok(g.provider === 'bee2link' && g.vehicles.length === 101 && g.declared === 101 && g.warnings.length === 0, 'GEMY : 101 voitures lues pour 101 annoncées, en deux requêtes (« offset » 0 puis 100), filtre pris dans la page', [g.vehicles.length, g.declared, g.warnings]);
+  ok(c3?.brand === 'Citroën' && c3?.model === 'C3 Aircross' && c3?.title === 'Citroën C3 Aircross PureTech 110 S&S BVM6 Shine Evolution · démonstration' && c3?.price === 14990 && c3?.gearbox === 'Manuelle'
+    && c3?.fuel === 'Essence' && c3?.year === 2023 && c3?.km === 18166 && c3?.image === 'https://file-render.test/300000_2' && c3?.url === 'https://www.gemy.test/vehicules/occasion/300000-C3%20AIRCROSS-PureTech%20110%20S%26S%20BVM6%20Shine',
+    'GEMY : Citroën avec tréma, modèle lisible, démonstration signalée, boîte, énergie, année de 1re immatriculation, photo principale, fiche « /vehicules/occasion/<n°>-<modèle>-<version> »', c3);
+  ok(ds7?.brand === 'DS' && ds7?.model === 'DS 7' && ds7?.title === 'DS 7 E-Tense 300 Evolution' && ds7?.price == null && ds7?.status === 'price_on_request' && ds7?.gearbox === null && ds7?.power_ch == null
+    && clio?.model === 'Clio V' && clio?.gearbox === 'Automatique' && clio?.fuel === 'Hybride',
+    'GEMY : sigle « DS » gardé (« DS 7 », sans « DS DS »), prix absent = prix sur demande, boîte et puissance inconnues laissées vides, boîte séquentielle = automatique', [ds7, clio?.model, clio?.gearbox]);
+}
+
+console.log('\n=== SLOVAQUIE (30/11) : FINAL-CD (ponukacms), PAGES « ?s=N », TVA RÉCUPÉRABLE, BOÎTE MANUELLE NON ÉCRITE ===\n');
+{
+  const dsk = await import('../worker/dealerStock');
+  const fc = (id: string, slug: string, title: string, auto: boolean, line: string, ttc: string, vat: boolean) => `<article class="col-4o12 pad-1 images-rotation"><div class="fc-contwrap b-color-03 posrel">
+    <a href="https://fc.test/ponuka/${id}-${slug}/"><div class="f-color-01 svgico-20"><svg viewBox="0 0 1 1"><path d="M0 0"/></svg></div><img src="https://fc.test/cms/upload/ponuka/_567x310/${slug}-1.jpg" class="change" title="${title}" alt="${title}"></a>
+    <div class="fc-content pad-1 pad-b-0"><h5 class="mar-b-d5 bold"><a class="nodecor t-color-00" href="https://fc.test/ponuka/${id}-${slug}/">${title}</a></h5>
+    <p class="mar-b-d5 small">${auto ? '<span class="hb-06">Automat</span> ' : ''}<span class="hb-03">Zvýhodnená cena</span> ${line}</p></div>
+    <div class="fc-footer pad-t-0 pad-1"><p class="mar-b-d5 altfont"><span class="bold big ">${ttc} &euro; <span class="xsmall">s DPH</span> </span></p><div class="xsmall fl-left">28 285 &euro; bez DPH<br>${vat ? 'Možný odpočet DPH' : ''}</div></div></div></article>`;
+  const head = (n: number) => `<input name="z" id="z" type="hidden" value="1"> <span id="cars_count"> ${n} vozidiel</span><script>$.ajax({ type: "post", dataType: "json", url: 'https://fc.test/include/ponuka-search.php' });</script>`;
+  pages['https://fc.test/ponuka/jazdene_vozidla/'] = head(3) + fc('17017', 'ds_7_1_5_d', 'DS 7 1.5 D Performance Line BlueHDi EAT8', true, '/&nbsp;500&nbsp;km /&nbsp;8/2026 /&nbsp;96&nbsp;kW /&nbsp;130&nbsp;PS /&nbsp;Diesel /&nbsp;Prievidza', '34 790', true)
+    + fc('16881', 'skoda_kamiq_1_0_tsi', 'Škoda Kamiq 1.0 TSI Edition', false, '71 181&nbsp;km /&nbsp;3/2023 /&nbsp;81&nbsp;kW /&nbsp;110&nbsp;PS /&nbsp;Benzín /&nbsp;Bratislava Ružinov', '16 390', false);
+  pages['https://fc.test/ponuka/jazdene_vozidla/?s=2'] = head(3) + fc('17343', 'peugeot_3008_1_5', 'Peugeot 3008 1,5 BlueHDi GT EAT8', true, '/&nbsp;133 585&nbsp;km /&nbsp;4/2022 /&nbsp;96&nbsp;kW /&nbsp;130&nbsp;PS /&nbsp;Diesel /&nbsp;Bratislava Ružinov', '16 190', false);
+  ok(dsk.detectDealerProvider(pages['https://fc.test/ponuka/jazdene_vozidla/']) === 'ponukacms', 'FINAL-CD : cartes « fc-contwrap » et total « cars_count » reconnus (ponukacms)');
+  const f = await dsk.fetchDealerStock('https://fc.test/ponuka/jazdene_vozidla/');
+  const ds7 = f.vehicles.find((v) => v.external_id === '17017'), kq = f.vehicles.find((v) => v.external_id === '16881'), p3 = f.vehicles.find((v) => v.external_id === '17343');
+  ok(f.vehicles.length === 3 && f.declared === 3 && f.pages === 2 && ds7?.price === 34790 && ds7?.km === 500 && ds7?.year === 2026 && ds7?.power_ch === 130 && ds7?.fuel === 'Diesel'
+    && ds7?.gearbox === 'Automatique' && ds7?.title === 'DS 7 1.5 D Performance Line BlueHDi EAT8 · TVA récupérable' && kq?.gearbox == null && kq?.km === 71181 && kq?.year === 2023 && p3?.km === 133585,
+    'FINAL-CD : prix TTC, km, année, puissance en PS, énergie, « Automat » = automatique, TVA récupérable dans le titre, boîte manuelle non écrite laissée vide, page « ?s=2 » lue', [ds7, kq?.gearbox, p3?.km, f.pages]);
+}
+
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

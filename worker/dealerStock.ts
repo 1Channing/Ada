@@ -32,8 +32,8 @@ import { getFxRates } from './fx';
 import { powerFromText } from '../src/lib/powerText';
 import { fuelFamily, gearboxFamily } from '../src/lib/vehicleFamilies';
 
-export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs';
-const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs'];
+export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms';
+const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms'];
 
 /**
  * BOÎTE À APPRENDRE (01/10, demande Channing) : une vitrine inconnue n'est
@@ -403,6 +403,10 @@ export function detectDealerProvider(html: string): DealerProvider | null {
   if (/class="post [^"]*\bcatalogue-voitures\b/.test(html) && /facetwp-template/.test(html)) return 'fwpcatalog';
   // carspecs (Delfosse, BE, 27/11) : cartes « car-card » (car-title, car-model, car-specs), fiches « /occasions/<n°>/… ».
   if (/<div class="car-card">/.test(html) && /<div class="car-specs">/.test(html) && /\/occasions\/\d+\//.test(html)) return 'carspecs';
+  // bee2link (GEMY, FR, 30/11) : page Next.js « CAR_RESULT » d'un site webapp4you / Bee2Link (voitures par l'API GraphQL du site).
+  if (/<script id="__NEXT_DATA__"/.test(html) && /"pageType":"CAR_RESULT"/.test(html) && /"type":"SEARCH_RESULTS"/.test(html) && /"baseDomain":"/.test(html)) return 'bee2link';
+  // ponukacms (FINAL-CD, SK, 30/11) : cartes « fc-contwrap », total « cars_count », recherche « include/ponuka-search.php ».
+  if (/<span id="cars_count">/.test(html) && /include\/ponuka-search\.php/.test(html) && /<div class="fc-contwrap /.test(html)) return 'ponukacms';
   // allwheels (Houman, BE, 27/11) : extension WordPress « All Wheels », cartes « aw-vehicle » rendues dans la page.
   if (/<div class="aw-vehicle">/.test(html) && /class="aw-vehicle-meta"/.test(html)) return 'allwheels';
   // suzukinl (concessions Suzuki NL, 27/11) : page « occasions » d'une concession sur suzuki.nl (composant « Occasion », API publique).
@@ -4791,6 +4795,132 @@ async function scrapeCarSpecs(url: string, firstHtml: string): Promise<DealerSto
   for (const v of parseCarSpecs(firstHtml, url)) if (!seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); }
   return { provider: 'carspecs', total: out.length, declared: null, vehicles: out, pages: 1, warnings: [] };
 }
+// ── bee2link (France, 30/11 : GEMY Automobiles, 28 sites Peugeot / Citroën / DS) : site Next.js « webapp4you / Bee2Link »,
+//    page « résultats » (« "pageType":"CAR_RESULT" ») sans voiture dans le HTML ; la page interroge l'API GraphQL publique
+//    du site (POST « /graphql », requête « searchVehicles », SANS jeton ni clé — le jeton n'existe que pour un client
+//    connecté à son espace). Le filtre vient de la page elle-même (catégories « USED », « DISPLAY », types de véhicules,
+//    domaine du site) ; 100 voitures par requête (la page en demande 17). Fiche : « /vehicules/occasion/<n°>-<modèle>-<version> ».
+export const BEE2LINK_QUERY = 'query searchVehicles($pagination: PaginatedQuery, $filter: VehicleSearchFilter, $domain: String) { searchVehicle(pagination: $pagination, filter: $filter, domain: $domain) { vehicles { id bee2linkId type price energy transmission registrationDate mileage brand model1 model2 groupModel2 version finish releaseYear sellCategory photos { url template } } total } }';
+export function bee2linkBody(domain: string, sellCategory: string[], type: string[], offset: number, limit: number): string {
+  return JSON.stringify({ operationName: 'searchVehicles', query: BEE2LINK_QUERY, variables: {
+    filter: { ...(sellCategory.length ? { sellCategory } : {}), ...(type.length ? { type } : {}), carDealerDomain: domain }, pagination: { offset, limit }, domain } });
+}
+const B2L_ENERGY: Record<string, string> = { UNLEADED: 'Essence', PETROL: 'Essence', DIESEL: 'Diesel', ELECTRIC: 'Électrique', HYBRID: 'Hybride', PLUGIN_HYBRID: 'Hybride rechargeable', PLUG_IN_HYBRID: 'Hybride rechargeable', LPG: 'GPL', CNG: 'GNV', HYDROGEN: 'Hydrogène' };
+export function bee2linkVehicle(it: Record<string, any>, origin: string): DealerVehicle | null { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const id = String(it?.bee2linkId ?? it?.id ?? '').trim();
+  if (!id) return null;
+  const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+  const cap = (t: string) => t.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (c) => c.toUpperCase());
+  // Marques en capitales dans l'API : sigles gardés (DS, BMW, MG, BYD, KGM), Citroën avec son tréma.
+  const rawBrand = str(it.brand);
+  const brand = !rawBrand ? null : /^citro[eë]n$/i.test(rawBrand) ? 'Citroën' : rawBrand.length <= 3 ? rawBrand.toUpperCase() : cap(rawBrand);
+  // Modèles en capitales : mots de 4 lettres ou plus remis en minuscules (« C3 AIRCROSS » → « C3 Aircross »), sigles et
+  // chiffres gardés (« DS 7 », « CLIO V » → « Clio V »).
+  const modelRaw = str(it.model2) || str(it.groupModel2) || str(it.model1);
+  const model = modelRaw.replace(/\p{Lu}{4,}/gu, (w) => w[0] + w.slice(1).toLowerCase());
+  const version = str(it.version), finish = str(it.finish);
+  const price = priceOrNull(it.price);
+  const reg = str(it.registrationDate);
+  const box = str(it.transmission);
+  const photos = Array.isArray(it.photos) ? it.photos as Array<{ url?: string; template?: string | null }> : [];
+  const photo = photos.find((x) => x?.template === '2') ?? photos.find((x) => x?.template === '1') ?? photos[0];
+  const display = str(it.sellCategory) === 'DISPLAY';
+  return {
+    external_id: id, url: `${origin}/vehicules/occasion/${id}-${encodeURIComponent(`${modelRaw}-${version}`)}`,
+    title: [brand && !model.toLowerCase().startsWith(`${brand.toLowerCase()} `) ? brand : null, model || null, version, finish && !version.toLowerCase().includes(finish.toLowerCase()) ? finish : null].filter(Boolean).join(' ') + (display ? ' · démonstration' : ''),
+    brand, model: model || null, price, currency: 'EUR', km: num(it.mileage),
+    year: /^\d{4}-/.test(reg) ? Number(reg.slice(0, 4)) : num(it.releaseYear), fuel: B2L_ENERGY[str(it.energy)] ?? (str(it.energy) || null),
+    gearbox: box === 'MANUAL' ? 'Manuelle' : /AUTO|SEQUENTIAL|ROBOT|CVT|DCT/.test(box) ? 'Automatique' : gearboxOfVersion(version),
+    plate: null, vin: null, body: str(it.sellCategory) === 'NEW' ? 'neuve' : null, image: typeof photo?.url === 'string' ? photo.url : null,
+    listed_at: null, status: price == null ? 'price_on_request' : null, power_ch: powerFromText(version),
+  };
+}
+async function scrapeBee2link(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const origin = new URL(url).origin;
+  const warnings: string[] = [];
+  let next: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any
+  try { next = JSON.parse(firstHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? 'null'); } catch { /* illisible : défauts ci-dessous */ }
+  const props = next?.props?.pageProps ?? {};
+  const domain = String(props?.websiteVariables?.baseDomain ?? new URL(url).hostname);
+  // Le composant « résultats de recherche » de la page porte son propre filtre (catégories de vente, types de véhicules).
+  const comps = (props?.pageData?.template?.sections ?? []).flatMap((s: any) => (s?.columns ?? []).flatMap((c: any) => c?.components ?? [])); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const res = comps.find((c: any) => c?.type === 'SEARCH_RESULTS')?.data?.result ?? {}; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const sellCategory: string[] = Array.isArray(res.vehicleSellCategories) && res.vehicleSellCategories.length ? res.vehicleSellCategories : ['USED'];
+  const type: string[] = Array.isArray(res.vehicleTypes) ? res.vehicleTypes : [];
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  let declared: number | null = null;
+  let pages = 1;
+  const LIMIT = 100;
+  for (let offset = 0; offset < 6000; offset += LIMIT) {
+    const r = await getTextPatient(`${origin}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', referer: url }, body: bee2linkBody(domain, sellCategory, type, offset, LIMIT) });
+    pages++;
+    if (r.status !== 200) { warnings.push(`API du site : HTTP ${r.status}`); break; }
+    let d: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    try { d = JSON.parse(r.text); } catch { warnings.push('API du site : réponse illisible'); break; }
+    if (Array.isArray(d?.errors) && d.errors.length) { warnings.push(`API du site : ${String(d.errors[0]?.message ?? 'erreur').slice(0, 120)}`); break; }
+    const sv = d?.data?.searchVehicle;
+    if (declared == null) declared = num(sv?.total);
+    const items = Array.isArray(sv?.vehicles) ? sv.vehicles : [];
+    for (const it of items) { const v = bee2linkVehicle(it, origin); if (v && !seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); } }
+    if (items.length < LIMIT || (declared != null && out.length >= declared)) break;
+  }
+  if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
+  return { provider: 'bee2link', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
+}
+// ── ponukacms (Slovaquie, 30/11 : FINAL-CD, Peugeot / Citroën / DS / Opel, 7 sites) : site maison, 12 cartes par page dans
+//    le HTML, pages suivantes par l'adresse « ?s=N » (la page s'en sert elle-même pour l'historique), total « <span
+//    id="cars_count"> 38 vozidiel</span> ». Carte : titre, « Automat » si automatique, « / 500 km / 8/2026 / 96 kW / 130 PS /
+//    Diesel / Prievidza » (km, 1re immatriculation, puissance, énergie, site), prix TTC « s DPH » ; « Možný odpočet DPH » = TVA
+//    récupérable. La boîte manuelle n'est pas écrite : laissée inconnue, sauf si la version la dit.
+export function parsePonukaCms(html: string, base: string): DealerVehicle[] {
+  const out: DealerVehicle[] = [];
+  for (const raw of html.replace(/<svg[\s\S]*?<\/svg>/g, '').split(/<div class="fc-contwrap /).slice(1)) {
+    const part = raw.split(/<div class="fc-contwrap |<\/article>/)[0];
+    const href = part.match(/href="([^"]*\/ponuka\/(\d+)-[^"]+)"/);
+    if (!href) continue;
+    const title = htmlText(part.match(/<h5[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? '');
+    const line = part.match(/<p class="mar-b-d5 small">([\s\S]*?)<\/p>/)?.[1] ?? '';
+    const auto = /<span class="hb-06">\s*Automat/i.test(line);
+    const bits = htmlText(line.replace(/<span[\s\S]*?<\/span>/g, ' ')).split('/').map((t) => t.trim()).filter(Boolean);
+    const kmT = bits.find((t) => /\bkm$/i.test(t)) ?? null;
+    const first = bits.find((t) => /^\d{1,2}\/\d{4}$/.test(t)) ?? null; // « 8/2026 » : coupé par le split sur « / » → recomposé ci-dessous
+    const date = line.match(/(\d{1,2})\/((?:19|20)\d{2})/);
+    const ps = bits.find((t) => /\bPS$/i.test(t))?.match(/(\d+)/)?.[1];
+    const fuel = bits.find((t) => /benz|naft|diesel|hybrid|elektr|lpg|cng|plug/i.test(t)) ?? null;
+    const priceT = part.match(/<span class="bold big[^"]*">([\s\S]*?)<span class="xsmall">\s*s DPH/i)?.[1];
+    const price = priceOrNull(htmlText(priceT ?? '').replace(/[^\d]/g, ''));
+    const vat = /Možný odpočet DPH/i.test(part);
+    const { brand, model } = splitTitle(title);
+    const image = part.match(/<img[^>]+src="([^"]+)"/)?.[1] ?? null;
+    out.push({
+      external_id: href[2], url: new URL(unesc(href[1]), base).toString(), title: `${title}${vat ? ' · TVA récupérable' : ''}`, brand, model, price, currency: 'EUR',
+      km: kmOf(kmT), year: date ? Number(date[2]) : first ? yearOf(first) : null, fuel, gearbox: auto ? 'Automatique' : gearboxOfVersion(title),
+      plate: null, vin: null, body: null, image, listed_at: null, status: price == null ? 'price_on_request' : null, power_ch: ps ? Number(ps) : powerFromText(title),
+    });
+  }
+  return out;
+}
+async function scrapePonukaCms(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  const add = (html: string) => { let n = 0; for (const v of parsePonukaCms(html, url)) if (!seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); n++; } return n; };
+  const declared = num(firstHtml.match(/<span id="cars_count">\s*(\d+)/)?.[1]);
+  const warnings: string[] = [];
+  let pages = 1;
+  const perPage = add(firstHtml);
+  const cap = declared != null && perPage > 0 ? Math.min(100, Math.ceil(declared / perPage) + 1) : 30;
+  for (let p = 2; p <= cap && (declared == null || out.length < declared); p++) {
+    await sleep(PAGE_DELAY_MS);
+    const u = new URL(url); u.searchParams.set('s', String(p));
+    const r = await getTextPatient(u.toString());
+    if (r.status !== 200) { warnings.push(`page ${p} : HTTP ${r.status}`); break; }
+    if (add(r.text) === 0) break;
+    pages = p;
+  }
+  if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
+  return { provider: 'ponukacms', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
+}
 // ── suzukinl (concessions Suzuki des Pays-Bas, 27/11) : la page « occasions » d'une concession sur suzuki.nl
 //    (« /auto/dealers/<n°>/<nom>/occasions/ ») porte un composant « Occasion » avec l'adresse de l'API publique de Suzuki
 //    (data-prop-occasion-api-url, POST JSON sans clé ni jeton) et le n° de la concession (data-prop-dealer). Corps :
@@ -8740,6 +8870,8 @@ export async function fetchDealerStock(url: string, onProgress?: StockProgress):
   if (provider === 'sdatacars') return scrapeSdataCars(url, first.text);
   if (provider === 'fwpcatalog') return scrapeFwpCatalog(url, first.text);
   if (provider === 'carspecs') return scrapeCarSpecs(url, first.text);
+  if (provider === 'bee2link') return scrapeBee2link(url, first.text);
+  if (provider === 'ponukacms') return scrapePonukaCms(url, first.text);
   if (provider === 'nextcars') return scrapeNextCars(url, first.text);
   if (provider === 'eveho') return scrapeEveho(url, first.text);
   if (provider === 'autopalace') return scrapeAutopalace(url, first.text);
