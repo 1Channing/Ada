@@ -377,3 +377,46 @@ Total : 15 vitrines, 951 voitures. Sans relevé, 50 fiches ; la raison est écri
 - **Pas de stock en ligne** (18) : mini-site Suzuki seulement, ou site sans occasions.
 
 Non-régression des nouveaux détecteurs : la détection a été comparée avant et après sur les 6 714 pages enregistrées des missions précédentes. Aucune page ne change de lecteur. Trois sites italiens au gabarit webspark « vcard-extended » (Gruppo Rosati, Pongini Bibbi, Scotti Ugo), jusque-là non reconnus, se lisent désormais.
+
+**Peugeot / Citroën / Opel, le 30/11** (Channing : « prospect des concessions Peugeot Citroën Opel avec acheteur VO certifié, France, Allemagne, Italie, Autriche, Slovaquie, Belgique, Espagne »).
+
+Méthode :
+- Cinq enquêtes : France ; Allemagne et Autriche ; Italie ; Espagne ; Belgique et Slovaquie.
+- Seuls les groupes et concessions dont l'acheteur VO est **certifié** entrent dans la Carte, en « prospect ». Certifié = page officielle à jour, ou deux sources indépendantes et actuelles. Les simples vendeurs sont exclus.
+- Résultat : 16 fiches ajoutées et 2 complétées. 11 vitrines sont relevées chaque nuit : 6 407 voitures au premier relevé, le 30/11 entre 14 h et 14 h 35 UTC.
+
+| Fiche | Acheteur certifié (preuve) | Vitrine | Lecteur | Voitures |
+|---|---|---|---|---:|
+| GEMY Automobiles Laval (FR ; 28 sites Peugeot, Citroën, DS) | Guilhem Itié, directeur VO BtoB, qui pilote les achats VO du groupe (Journal de l'Automobile du 29/06/2026, Auto-Infos) | gemy.fr/vehicules/occasion | bee2link : API GraphQL publique du site, sans clé ni jeton | 3 563 |
+| Autoclub Group Bari (IT) | Giacomo Carbonara, responsable du réseau VO et km 0 (page officielle « Area B2B ») ; Gianfranco Lepore, « Used Cars Manager & Buyer » (annonce du groupe et LinkedIn) | autoclubgroup.it/auto/usate/ | webspark | 190 |
+| FINAL-CD Bratislava Ružinov (SK ; 7 sites Peugeot, Citroën, Opel, DS) | Lukáš Kandrik, vente et rachat des VO (page « kontakt » officielle) | finalcd.sk/ponuka/jazdene_vozidla/ | ponukacms | 38 |
+| Auto Zschernitz Karlsruhe (DE, AVAG) | Florian Gehring, « Gesamtleiter Gebrauchtwagen » | bourse VO AVAG, sites de Karlsruhe et de Bruchsal (vitrine 2) | avaggw | 248 |
+| Auto Hübner Kaiserslautern (DE, AVAG) | Jonas Ober, « Leiter Gebrauchtwagen » | bourse VO AVAG | avaggw | 105 |
+| Autohaus Dresden (DE, AVAG) | Kay Imhof, responsable VO | bourse VO AVAG | avaggw | 194 |
+| Auto Center Chemnitz (DE, AVAG) | Holger Jäger, « Abteilungsleiter Gebrauchtwagen » | bourse VO AVAG | avaggw | 550 |
+| Autohaus Wickenhäuser München (DE, AVAG) | Björn von dem Fange, « Gesamtleitung Gebrauchtwagen » | bourse VO AVAG | avaggw | 382 |
+| Autohaus Nau Gießen (DE, AVAG) | Patrick Usener, responsable VO | bourse VO AVAG | avaggw | 498 |
+| Eisner Auto Klagenfurt (AT, AVAG) | Patrick Ofner, « Gebrauchtwagen Ankäufer » | bourse VO AVAG | avaggw | 301 |
+| AV NÖ St. Pölten (AT, AVAG) | Kadir Koyun, « Gebrauchtwagenleitung » | bourse VO AVAG | avaggw | 338 |
+
+Pour les 8 fiches AVAG, la preuve est la page « Team » officielle de chaque concession, lue le 30/11.
+
+Prospects sans relevé (la raison est écrite dans chaque fiche) :
+- **Dello Gruppe Reinbek** (DE) : Sven Hanusch, achat VN et VO B2B. La liste du site exige un jeton CSRF ; le plan de site compte 4 187 fiches.
+- **Autohaus Peter Nordhausen** (DE) : Michael Schübel, « Einkäufer Pkw Gebrauchtwagen ». Il n'est affiché qu'aux sites Mercedes du groupe, et le site ne publie pas de stock VO, seulement une place de marché.
+- **Auto Bebion Reutlingen** (DE) : Daniel Stocker, « Leiter Gebrauchtwagenabteilung ». La liste passe par une adresse signée du site (« cHash »), traitée comme un jeton ; le plan de site compte 716 fiches.
+- **Autopark Innsbruck** (AT) : Wolfgang Markart. L'API de la bourse est appelée avec une clé.
+- **Autos de Confianza Córdoba** (ES, Grupo Eticalidad) : Juan Ceular et Juan José Rodríguez, responsables VO Citroën et Peugeot. La liste passe par /php_funciones/, chemin interdit par le robots.txt du site.
+
+Fiches existantes complétées : **Hedin Slovaquie**, Nové Zámky (Opel) et le siège de Bratislava (Fiat, Jeep, Alfa Romeo). Le contact principal devient Libor Sůkal, acheteur VO certifié par la page officielle du siège ; personne n'est retiré des fiches.
+
+Sans acheteur certifié, donc sans fiche :
+- **Belgique** : aucun groupe ne publie son équipe. Probables : Traxxion, Garage Scheerens, Stellantis &You Belgique.
+- **France** : probables Car Avenue, Stellantis &You France, Amplitude, Lempereur, Emil Frey / Autosphère.
+- **Italie** : probables Stellantis &You Italia, Locauto Due.
+- **Espagne** : probables Palausa / Eslauto (vitrine lisible, webspark, 216 voitures), Caetano, Fevimar, Borjamotor, Velasco, Valgisa.
+- **Allemagne et Autriche** : probables Kropf, Exner, Rosier, Ulmen, Hoppmann, ÖFAG.
+
+Bloqués (403 Akamai, non contournés) : les sites Stellantis &You de tous les pays, spoticar, les localisateurs peugeot, citroen et opel.
+
+Recherches web : 124 en tout, cinq enquêtes et vérifications comprises.
