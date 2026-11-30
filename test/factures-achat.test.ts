@@ -19,6 +19,11 @@ const z = normalizeExtracted({ amount_ht: 100, amount_vat: 20, amount_ttc: 120.4
 ok(z.amount_ttc === 120 && z.vat_rate === 20 && z.vat_regime === 'normal', 'écart < 1 € sur le TTC corrigé, taux déduit, régime normal déduit de la TVA', z);
 ok(normalizeExtracted(null).confidence === 'basse' && normalizeExtracted(undefined).amount_ttc === null, 'lecture vide → tout à null, confiance basse');
 ok((PURCHASE_INVOICE_SCHEMA as { required: string[] }).required.length === 23, 'schéma : 23 champs requis');
+const props = (PURCHASE_INVOICE_SCHEMA as { properties: Record<string, { type?: unknown; anyOf?: unknown }> }).properties;
+const unions = Object.values(props).filter((p) => Array.isArray(p.type) || p.anyOf).length;
+ok(unions <= 16, `schéma : ${unions} champs nullables (plafond API : 16)`, unions);
+const w = normalizeExtracted({ supplier_name: '', invoice_date: '', vat_regime: 'inconnu' as never, category: 'autre', amount_ttc: 50, amount_vat: null, vin: '' });
+ok(w.supplier_name === null && w.invoice_date === null && w.vat_regime === null && w.category === 'autre' && w.vin === null && w.amount_ht === 50, 'chaînes vides → null, « inconnu » → null, « autre » gardé', w);
 
 console.log('\n=== RATTACHEMENT AU DOSSIER ===\n');
 const deals = [
@@ -60,7 +65,7 @@ ok(t.toPay === 1140 && t.toPayCount === 3 && t.monthHt === 20900 && t.monthVat =
 
 console.log('\n=== E-MAIL INQOM ===\n');
 const m = inqomMailBody({ supplier_name: 'Garage Dupont', invoice_number: 'F-118', invoice_date: '2026-11-12', amount_ttc: 1500, currency: 'EUR', vat_regime: 'normal', category: 'entretien_vehicule', vehicle_label: 'Ford Fiesta', vin: 'WF0DXXGAKDEM24422' });
-ok(m.subject === "Facture d'achat Garage Dupont n° F-118 du 12/11/2026" && /Montant TTC : 1[\s ]500,00 EUR/.test(m.body) && /Véhicule : Ford Fiesta — WF0DXXGAKDEM24422/.test(m.body), 'objet et corps', m);
+ok(m.subject === "Facture d'achat Garage Dupont n° F-118 du 12/11/2026" && /Montant TTC : 1[\s ]500,00 EUR/.test(m.body) && /Véhicule : Ford Fiesta — WF0DXXGAKDEM24422/.test(m.body), 'objet et corps', m);
 
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

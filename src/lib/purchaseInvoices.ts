@@ -36,20 +36,22 @@ export interface ExtractedInvoice {
   vin: string | null; plate: string | null; vehicle_label: string | null; description: string | null;
   is_invoice: boolean; is_credit_note: boolean; confidence: 'haute' | 'moyenne' | 'basse'; remarks: string | null;
 }
+// L'API plafonne à 16 champs « nullables » par schéma (constat 30/11 en prod : 20 refusés). Seuls les montants et le taux
+// sont nullables ; un texte inconnu est une chaîne vide, un régime inconnu vaut « inconnu » (remis à null à la mise au propre).
 const nullable = (t: string) => ({ type: [t, 'null'] });
+const text = { type: 'string' };
 export const PURCHASE_INVOICE_SCHEMA: Record<string, unknown> = {
   type: 'object', additionalProperties: false,
   properties: {
-    supplier_name: nullable('string'), supplier_vat: nullable('string'), supplier_country: nullable('string'), supplier_address: nullable('string'),
-    customer_name: nullable('string'),
-    invoice_number: nullable('string'), invoice_date: nullable('string'), due_date: nullable('string'), currency: nullable('string'),
+    supplier_name: text, supplier_vat: text, supplier_country: text, supplier_address: text,
+    customer_name: text,
+    invoice_number: text, invoice_date: text, due_date: text, currency: text,
     amount_ht: nullable('number'), amount_vat: nullable('number'), amount_ttc: nullable('number'), vat_rate: nullable('number'),
-    // Énumération à valeur vide : « anyOf » (l'API refuse un enum mêlé à type ['string','null'], constat 30/11 en prod).
-    vat_regime: { anyOf: [{ type: 'string', enum: ['normal', 'marge', 'intra', 'export', 'autoliquidation', 'hors_champ'] }, { type: 'null' }] },
-    category: { anyOf: [{ type: 'string', enum: [...PURCHASE_CATEGORIES] }, { type: 'null' }] },
-    vin: nullable('string'), plate: nullable('string'), vehicle_label: nullable('string'), description: nullable('string'),
+    vat_regime: { type: 'string', enum: ['normal', 'marge', 'intra', 'export', 'autoliquidation', 'hors_champ', 'inconnu'] },
+    category: { type: 'string', enum: [...PURCHASE_CATEGORIES] },
+    vin: text, plate: text, vehicle_label: text, description: text,
     is_invoice: { type: 'boolean' }, is_credit_note: { type: 'boolean' },
-    confidence: { type: 'string', enum: ['haute', 'moyenne', 'basse'] }, remarks: nullable('string'),
+    confidence: { type: 'string', enum: ['haute', 'moyenne', 'basse'] }, remarks: text,
   },
   required: ['supplier_name', 'supplier_vat', 'supplier_country', 'supplier_address', 'customer_name', 'invoice_number', 'invoice_date', 'due_date', 'currency',
     'amount_ht', 'amount_vat', 'amount_ttc', 'vat_rate', 'vat_regime', 'category', 'vin', 'plate', 'vehicle_label', 'description', 'is_invoice', 'is_credit_note', 'confidence', 'remarks'],
@@ -57,7 +59,7 @@ export const PURCHASE_INVOICE_SCHEMA: Record<string, unknown> = {
 
 export const PURCHASE_INVOICE_SYSTEM = `Tu lis les factures d'achat de MC Export, négociant automobile français (achat de voitures d'occasion en France et en Europe, revente à des professionnels à l'étranger). La pièce jointe est une facture, un reçu ou une note de frais reçue PAR MC Export (MC Export est le client, jamais le fournisseur).
 
-Rends UNIQUEMENT le JSON demandé. Règles :
+Rends UNIQUEMENT le JSON demandé. Un texte que la pièce ne donne pas = chaîne vide "" ; un montant absent = null ; un régime de TVA indéterminable = "inconnu" ; une nature indéterminable = "autre". Règles :
 - Montants en nombres (point décimal), dans la devise de la facture. amount_ttc = total à payer ; amount_ht = base hors taxe ; amount_vat = TVA. Si la facture ne porte aucune TVA, amount_vat = 0 et amount_ht = amount_ttc. Un avoir (is_credit_note) garde des montants positifs.
 - Dates au format AAAA-MM-JJ. invoice_date = date d'émission ; due_date = échéance si elle est écrite, sinon null.
 - supplier_country : code ISO à 2 lettres (FR, DE, NL, BE, ES, IT, AT…), déduit de l'adresse ou du n° de TVA.
@@ -94,7 +96,7 @@ export function normalizeExtracted(raw: Partial<ExtractedInvoice> | null | undef
   let rate = numOrNull(r.vat_rate);
   if (rate != null && rate > 0 && rate < 1) rate = round2(rate * 100);
   if (rate == null && ht != null && ht > 0 && vat != null && vat > 0) rate = Math.round((vat / ht) * 1000) / 10;
-  const regime = VAT_REGIMES.some((x) => x.id === r.vat_regime) ? (r.vat_regime as VatRegime) : vat != null && vat > 0 ? 'normal' : null;
+  const regime = VAT_REGIMES.some((x) => x.id === r.vat_regime) ? (r.vat_regime as VatRegime) : vat != null && vat > 0 ? 'normal' : null; // « inconnu » → null
   const category = (PURCHASE_CATEGORIES as string[]).includes(String(r.category ?? '')) ? String(r.category) : null;
   const country = strOrNull(r.supplier_country)?.toUpperCase().slice(0, 2) ?? null;
   const currency = (strOrNull(r.currency) ?? 'EUR').toUpperCase().replace('€', 'EUR').slice(0, 3);
