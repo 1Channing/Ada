@@ -31,6 +31,7 @@ import { nameKey } from '../../src/lib/agents/keys';
 import { callClaude } from './claude';
 import { fetchPage, knownCounterparts, type AiAgent } from './qualify';
 import { sb } from './store';
+import { pageAll } from '../../src/lib/pageAll';
 import { loadTeamRecords } from './team';
 import { distinctiveTokens, similarNames, sameDomain, hostOf } from '../../src/lib/agents/teamMemory';
 import { emailDomain, isWebmail } from '../../src/lib/agents/people';
@@ -68,7 +69,8 @@ async function knownFor(agent: string, role: AgentRole, country: string, team = 
   const { data: pr } = await sb.from('agent_prospects').select('name, website').eq('agent', agent).eq('country', country).limit(5000);
   for (const x of (pr ?? []) as Array<{ name: string; website: string | null }>) add(x.name, x.website);
   if (!team) return { webKeys, nameKeys, names: [...new Set(names)].slice(0, 60) };
-  const { data: net } = await sb.from('network_contacts').select('name, website').eq('country', country).limit(5000);
+  // 30/11 : par pages de 1 000 (plafond PostgREST) — la Carte dépasse 1 000 fiches.
+  const { data: net } = await pageAll<{ name: string; website: string | null }>((from, to) => sb.from('network_contacts').select('name, website').eq('country', country).order('id').range(from, to), 50_000);
   for (const x of (net ?? []) as Array<{ name: string; website: string | null }>) add(x.name, x.website);
   // Les fournisseurs (Dana) ou les clients (Ada) du Workflow, tous pays.
   for (const n of (await knownCounterparts(role === 'dana' ? 'fournisseurs' : 'clients')).names) nameKeys.add(n);

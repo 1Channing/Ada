@@ -14,6 +14,7 @@
  */
 import { sharedSupabase as supabase } from '../src/lib/supabaseShared';
 import { runDealerStock, showcaseKey } from './dealerStock';
+import { pageAll } from '../src/lib/pageAll';
 
 // 03/11 (décision Channing) : créneau 1 h Paris, TOUTES les vitrines enregistrées, quotidien par défaut ;
 // « weekly » = relevée si plus de 6 jours ; « off » = jamais. Les vitrines jamais lues avec succès partent
@@ -21,6 +22,8 @@ import { runDealerStock, showcaseKey } from './dealerStock';
 const TICK_MS = 15 * 60 * 1000;
 const RUN_HOUR_PARIS = 1;
 const STALE_DAYS = 6;
+/** Relevés lus pour savoir qui est dû : 15 jours (hebdomadaires, filet de 8 jours, avertissement Zyte du dernier succès). */
+const RUNS_WINDOW_DAYS = 15;
 let running = false;
 let lastDay = '';
 
@@ -37,17 +40,32 @@ const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Pari
 type Run = { contact_id: string; started_at: string; status: string; warnings: string[] | null };
 type Contact = { id: string; name: string; website: string | null; stock_frequency?: string | null };
 
+/** Nuit (0 à 6) d'une vitrine hebdomadaire : empreinte stable de son identifiant (FNV-1a 32 bits, bien mélangée). */
+export function weeklySlot(id: string): number {
+  let h = 0x811c9dc5;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h % 7;
+}
+/** Rang (0 à 6) d'un jour « AAAA-MM-JJ » dans la semaine, le même d'une semaine à l'autre. */
+export const weekdayIndex = (day: string): number => Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000) % 7;
+
 export async function runWeeklyDealerStocks(force = false): Promise<void> {
   if (running) return;
   running = true;
   try {
     const sb = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    // PAR PAGES DE 1 000 (30/11) : PostgREST ne rend jamais plus de 1 000 lignes par requête, quel que soit `.limit()`.
+    // L'ancien `.limit(2000)` rendait 1 000 fiches : au-delà (concessions Suzuki d'Europe, plus de 2 000 vitrines), les
+    // suivantes n'auraient jamais été relevées ; le `.limit(5000)` des relevés n'en rendait que deux nuits.
     // Colonne stock_frequency absente tant que le SQL du 03/11 n'est pas collé : tout le monde en quotidien.
-    const first = await sb.from('network_contacts').select('id,name,website,stock_frequency').not('website', 'is', null).limit(2000);
+    const first = await pageAll<Contact>((from, to) => sb.from('network_contacts').select('id,name,website,stock_frequency').not('website', 'is', null).order('id').range(from, to), 50_000);
     const contacts = first.error && /stock_frequency/.test(first.error.message)
-      ? (await sb.from('network_contacts').select('id,name,website').not('website', 'is', null).limit(2000)).data
+      ? (await pageAll<Contact>((from, to) => sb.from('network_contacts').select('id,name,website').not('website', 'is', null).order('id').range(from, to), 50_000)).data
       : first.data;
-    const { data: runs } = await sb.from('network_stock_runs').select('contact_id,started_at,status,warnings').order('started_at', { ascending: false }).limit(5000);
+    if (first.error && !/stock_frequency/.test(first.error.message)) console.warn(`[DEALER_STOCK_WEEKLY] fiches lues en partie (${contacts.length}) : ${first.error.message}`);
+    const since = new Date(Date.now() - RUNS_WINDOW_DAYS * 86_400_000).toISOString();
+    const { data: runs } = await pageAll<Run>((from, to) => sb.from('network_stock_runs').select('contact_id,started_at,status,warnings').gte('started_at', since)
+      .order('started_at', { ascending: false }).order('id', { ascending: false }).range(from, to), 200_000);
     const lastByContact = new Map<string, Run>();
     const lastDoneByContact = new Map<string, Run>();
     for (const r of (runs ?? []) as Run[]) {
@@ -74,6 +92,10 @@ export async function runWeeklyDealerStocks(force = false): Promise<void> {
         if (dayOf(last.started_at) === today) continue;                                // déjà relevée aujourd'hui (jour Paris)
         if (freq === 'weekly' && Date.parse(last.started_at) > cutoff) continue;      // hebdomadaire : moins de 6 j
       }
+      // HEBDOMADAIRE RÉPARTI (30/11) : une vitrine hebdomadaire a SA nuit (empreinte de son identifiant, modulo 7), pour que
+      // des centaines de fiches ajoutées le même jour (concessions Suzuki d'Europe) ne tombent pas toutes la même nuit.
+      // Filet : relevée quand même si son dernier relevé a plus de 8 jours.
+      if (!force && freq === 'weekly' && weeklySlot(c.id) !== weekdayIndex(today) && !(last && Date.parse(last.started_at) < Date.now() - 8 * 86_400_000)) continue;
       if (done && (done.warnings ?? []).some((w) => /Zyte/i.test(w))) { skipped.push(`${c.name} (Zyte, payant)`); continue; }
       due.push(c);
     }

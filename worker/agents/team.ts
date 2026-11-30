@@ -17,6 +17,7 @@ import { emailDomain } from '../../src/lib/agents/people';
 import { teamMatchesFor, companyKeys, type TeamRecord, type TeamMatch } from '../../src/lib/agents/teamMemory';
 import type { DeepProspect } from '../../src/lib/agents/deepResearch';
 import { sb } from './store';
+import { pageAll } from '../../src/lib/pageAll';
 
 const TTL_MS = 10 * 60_000;
 let cache: { at: number; rows: TeamRecord[] } | null = null;
@@ -43,7 +44,8 @@ export async function loadTeamRecords(): Promise<TeamRecord[]> {
   const rows: TeamRecord[] = [];
 
   // 1. La carte : ce que l'équipe a saisi.
-  const { data: map } = await sb.from('network_contacts').select('id, name, country, city, website, phone, email, contact_name, role, source, people').limit(5000);
+  // 30/11 : par pages de 1 000 (plafond PostgREST) — la Carte dépasse 1 000 fiches.
+  const { data: map } = await pageAll<MapRow>((from, to) => sb.from('network_contacts').select('id, name, country, city, website, phone, email, contact_name, role, source, people').order('id').range(from, to), 50_000);
   for (const c of (map ?? []) as MapRow[]) {
     const manual = (c.source ?? 'manuel') === 'manuel';
     const relation = ROLE_FR[c.role ?? ''] ?? 'sur la carte';

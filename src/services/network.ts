@@ -10,6 +10,7 @@ import { RELATION_LEVELS, RELATION_LEVEL_LABEL, RELATION_LEVEL_HELP, relationLev
 import { supabase } from '../lib/supabase';
 import { brandKey, canonKey } from './marketData';
 import { capped } from './capacity';
+import { pageAll } from '../lib/pageAll';
 
 // 07/11 (Channing) : « dissocier loueur et leasing » — Hertz, Europcar… sont des loueurs ; Leasys, Agilauto, Ayvens… du leasing.
 export type ContactKind = 'concession' | 'loueur' | 'leasing' | 'flotte' | 'trader' | 'convoyeur' | 'autre';
@@ -100,15 +101,18 @@ export async function latestAgentThread(contactId: string): Promise<{ id: string
 }
 
 export async function loadNetwork(): Promise<{ contacts: NetworkContact[]; error: string | null }> {
+  // PAR PAGES DE 1 000 (30/11) : PostgREST ne rend jamais plus de 1 000 lignes par requête, quel que soit `.limit()`.
+  // L'ancien `.limit(5000)` aurait caché en silence les fiches au-delà de la 1 000ᵉ (ordre alphabétique) dès que la Carte
+  // les dépasse (concessions Suzuki d'Europe : 676 fiches → plus de 2 000).
   const [{ data: c, error: e1 }, { data: m, error: e2 }] = await Promise.all([
-    sb.from('network_contacts').select('*').order('name').limit(5000),
-    sb.from('network_contact_models').select('*').limit(20000),
+    pageAll<Omit<NetworkContact, 'models'>>((from, to) => sb.from('network_contacts').select('*').order('name').order('id').range(from, to), 20_000),
+    pageAll<NetworkContactModel>((from, to) => sb.from('network_contact_models').select('*').order('id').range(from, to), 20_000),
   ]);
   if (e1) return { contacts: [], error: e1.message as string };
-  const models = capped((m ?? []) as NetworkContactModel[], 20000, 'carte.modeles', 'La carte lit 20 000 lignes marques/modèles au plus : des marques peuvent manquer sur des contacts.');
+  const models = capped(m, 20000, 'carte.modeles', 'La carte lit 20 000 lignes marques/modèles au plus : des marques peuvent manquer sur des contacts.');
   const byContact = new Map<string, NetworkContactModel[]>();
   for (const row of models) (byContact.get(row.contact_id) ?? byContact.set(row.contact_id, []).get(row.contact_id)!).push(row);
-  const contacts = capped((c ?? []) as Omit<NetworkContact, 'models'>[], 5000, 'carte.contacts', 'La carte lit 5 000 contacts au plus : des contacts peuvent manquer.')
+  const contacts = capped(c, 20000, 'carte.contacts', 'La carte lit 20 000 contacts au plus : des contacts peuvent manquer.')
     .map((row) => ({ ...row, models: (byContact.get(row.id) ?? []).sort((a, b) => (b.qty ?? 0) - (a.qty ?? 0) || a.brand.localeCompare(b.brand)) }));
   return { contacts, error: e2 ? (e2.message as string) : null };
 }

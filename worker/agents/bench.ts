@@ -16,6 +16,7 @@ import { benchCandidates, benchProspect, benchVerdict, benchTally, BENCH_DEFAULT
 import { deepCore, withTeamAndProbable } from './deep';
 import { BudgetReached, AiUnavailable } from './claude';
 import { sb, taskSpend } from './store';
+import { pageAll } from '../../src/lib/pageAll';
 import { live } from './live';
 import type { AiAgent } from './qualify';
 
@@ -26,7 +27,8 @@ export async function runBench(t: Task, a: AiAgent): Promise<{ result: Record<st
   const n = Math.max(1, Math.min(BENCH_DEFAULT.max, Math.round(Number(t.params.n) || BENCH_DEFAULT.n)));
   const opus = t.params.modele === 'opus';
   const limit = Number(t.params.limite_usd) > 0 ? Number(t.params.limite_usd) : BENCH_DEFAULT.limitUsd;
-  const { data, error } = await sb.from('network_contacts').select('id, name, country, city, website, role, kind, contact_name, email, source').limit(5000);
+  // 30/11 : par pages de 1 000 (plafond PostgREST) — la Carte dépasse 1 000 fiches.
+  const { data, error } = await pageAll<BenchContact>((from, to) => sb.from('network_contacts').select('id, name, country, city, website, role, kind, contact_name, email, source').order('id').range(from, to), 50_000);
   if (error) throw new Error(`carte illisible : ${error.message}`);
   const all = (data ?? []) as BenchContact[];
   const asked = Array.isArray(t.params.contact_ids) ? t.params.contact_ids.map(String) : [];

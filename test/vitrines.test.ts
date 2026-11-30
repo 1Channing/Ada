@@ -1484,5 +1484,23 @@ console.log('\n=== ALLEMAGNE / AUTRICHE (30/11) : BOURSE VO DES SITES AVAG (avag
   ok(ap.warnings.some((w) => /3 véhicule\(s\) lu\(s\) pour 756/.test(w)), 'Autopark : l\'écart avec le total annoncé est signalé', ap.warnings);
 }
 
+console.log('\n=== RELEVÉ DE NUIT (30/11) : VITRINES HEBDOMADAIRES RÉPARTIES SUR LES SEPT NUITS ===\n');
+{
+  const sch = await import('../worker/dealerStockScheduler');
+  // 2 100 identifiants au format des fiches (uuid v4) : chaque nuit en reçoit à peu près un septième.
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed; };
+  const hex = (n: number) => Array.from({ length: n }, () => (Math.floor(rnd() / 65536) % 16).toString(16)).join(''); // bits hauts : les bas d'un générateur linéaire bouclent
+  const ids = Array.from({ length: 2100 }, () => `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`);
+  const per = [0, 0, 0, 0, 0, 0, 0];
+  for (const id of ids) per[sch.weeklySlot(id)]++;
+  ok(per.every((n) => n >= 240 && n <= 360) && sch.weeklySlot(ids[0]) === sch.weeklySlot(ids[0]),
+    '2 100 fiches hebdomadaires : chaque nuit en relève entre 240 et 360 (au lieu de toutes la même nuit), nuit stable par fiche', per);
+  const days = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'];
+  const idx = days.map((d) => sch.weekdayIndex(d));
+  ok(new Set(idx.slice(0, 7)).size === 7 && idx[7] === idx[0] && idx.every((n, i) => i === 0 || n === (idx[i - 1] + 1) % 7),
+    'rang du jour : sept jours de suite = sept nuits différentes, la semaine suivante retombe sur la même', idx);
+}
+
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

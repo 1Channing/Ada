@@ -4,6 +4,7 @@
  * attend son bilan, puis on lit les tables.
  */
 import { supabase } from '../lib/supabase';
+import { pageAll } from '../lib/pageAll';
 
 export interface StockVehicle {
   id: string; contact_id: string; external_id: string; url: string | null; title: string | null; brand: string | null; model: string | null;
@@ -80,7 +81,12 @@ export interface LatestStockRun {
 }
 export async function listLatestStockRuns(): Promise<Map<string, LatestStockRun>> {
   const map = new Map<string, LatestStockRun>();
-  const { data, error } = await untyped.from('network_stock_runs').select('contact_id, started_at, total, provider, status, error').in('status', ['done', 'failed']).order('started_at', { ascending: false }).limit(3000);
+  // 30/11 : neuf derniers jours, PAR PAGES — `.limit(3000)` rendait 1 000 lignes (plafond PostgREST), soit deux nuits de
+  // relevés : une vitrine hebdomadaire relevée il y a trois jours paraissait jamais relevée.
+  const since = new Date(Date.now() - 9 * 86_400_000).toISOString();
+  const { data, error } = await pageAll<{ contact_id: string; started_at: string; total: number | null; provider: string | null; status: string; error: string | null }>((from, to) => untyped.from('network_stock_runs')
+    .select('contact_id, started_at, total, provider, status, error').in('status', ['done', 'failed']).gte('started_at', since)
+    .order('started_at', { ascending: false }).order('id', { ascending: false }).range(from, to), 30_000);
   if (error) return map; // table absente : rien de relevé, l'affichage reste « déclaré »
   const failedSeen = new Set<string>();
   for (const r of (data ?? []) as Array<{ contact_id: string; started_at: string; total: number | null; provider: string | null; status: string; error: string | null }>) {

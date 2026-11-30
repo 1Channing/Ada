@@ -50,6 +50,7 @@ import { countryVat } from '../../src/lib/offers/vat';
 import { HAIKU } from '../../src/lib/agents/aiCost';
 import { callClaude, BudgetReached, AiUnavailable } from './claude';
 import { sb, journal, type AgentRow } from './store';
+import { pageAll } from '../../src/lib/pageAll';
 import { teamFor } from './team';
 import { lessonsBlock } from './lessons';
 import { teamPromptLines, teamPeople, withTeamPeople } from '../../src/lib/agents/teamMemory';
@@ -568,7 +569,8 @@ async function addToMap(agent: string, prospectId: string, d: DealerDb, q: {
   role?: 'acheteur' | 'vendeur'; kind?: string | null; lotNote?: string | null;
 }): Promise<boolean> {
   // Déjà sur la carte sous un autre nom ou le même téléphone : on relie, on n'ajoute pas.
-  const { data: near } = await sb.from('network_contacts').select('id, name, phone, role, source').eq('country', (d.country ?? 'FR').toUpperCase()).limit(2000);
+  // 30/11 : par pages de 1 000 (plafond PostgREST) — la Carte dépasse 1 000 fiches.
+  const { data: near } = await pageAll<{ id: string; name: string; phone: string | null; role?: string; source?: string }>((from, to) => sb.from('network_contacts').select('id, name, phone, role, source').eq('country', (d.country ?? 'FR').toUpperCase()).order('id').range(from, to), 50_000);
   const twin = ((near ?? []) as Array<{ id: string; name: string; phone: string | null; role?: string; source?: string }>).find((n) => sameDealer(n, { name: d.name, phone: q.phone }));
   if (twin) {
     // Ajouté par l'autre agente (Ada : acheteur, Dana : vendeur) : il devient « acheteur & vendeur ». Un contact saisi par l'équipe n'est pas touché.
@@ -669,7 +671,8 @@ export async function knownCounterparts(side: 'fournisseurs' | 'clients' = 'four
     if (n) names.add(n);
     if (p.length === 9) phones.add(p);
   };
-  const { data: net } = await sb.from('network_contacts').select('name, phone').limit(5000);
+  // 30/11 : par pages de 1 000 (plafond PostgREST) — la Carte dépasse 1 000 fiches.
+  const { data: net } = await pageAll<{ name: string | null; phone: string | null }>((from, to) => sb.from('network_contacts').select('name, phone').order('id').range(from, to), 50_000);
   for (const c of (net ?? []) as Array<{ name: string | null; phone: string | null }>) add(c.name, c.phone);
   const cols = side === 'clients' ? ['buyer_contact_id', 'buyer_contact_id_2'] : ['supplier_contact_id', 'seller_contact_id', 'seller_contact_id_2'];
   const { data: tx } = await sb.from('transactions_admin').select(cols.join(', ')).limit(5000);
