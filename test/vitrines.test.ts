@@ -1699,5 +1699,26 @@ console.log('\n=== FINLANDE (30/11) : AUTO BASSADONE (initialdatafi), « window.
     'Auto Bassadone : seules les voitures de la ville de la fiche (Vantaa), immatriculation, prix, km, année, boîte (Automaatti / Manuaali), énergie', r.vehicles);
 }
 
+console.log('\n=== SUÈDE (30/11) : BYTBIL « ACCESSPAKET » (bytbilap), TOUT LE STOCK PAR « {apiUrl}/cars », KM = MIL × 10 ===\n');
+{
+  const dss = await import('../worker/dealerStock');
+  const page = (api: string) => `<link rel='stylesheet' id='tfap-css' href='//bb.test/wp-content/plugins/triggerfish-bytbil-accesspaket//frontend/build/static/css/main.css' />
+    <script>window.tfap = {"config":{"showHeading":"","hiddenFilters":true,"apiUrl":"${api}","ajaxUrl":"https://bb.test/wp-admin/admin-ajax.php"}};</script><div id="tfap-root"></div>`;
+  pages['https://bb.test/fordon-i-lager/'] = page('https://bb.test/wp-json/accesspackage/v1');
+  pages['https://bb.test/wp-json/accesspackage/v1/cars'] = JSON.stringify([
+    { title: 'Kia Picanto 1.0 Automat Advance Euro 6', id: '19549226', publishedDate: '2026-11-23T16:53:26+00:00', permalink: 'https://bb.test/bil/kia-picanto-1-0-automat-advance-euro-6/',
+      data: { enginePower: 49, gearBox: 'Automatisk', fuel: 'Bensin', make: 'Kia', model: 'Picanto', modelRaw: 'Picanto 1.0 Automat Advance Euro 6', modelYear: 2021, regNo: 'XFY99N', regNoHidden: false, isNew: false, bodyType: 'Halvkombi', price: { value: 125000 }, milage: 6533 } },
+    { title: 'Suzuki Vitara 1.4 Hybrid AllGrip', id: 19550000, permalink: 'https://bb.test/bil/suzuki-vitara/', data: { gearBox: 'Manuell', fuel: 'Bensin/El', make: 'Suzuki', model: 'Vitara', modelYear: 2026, isNew: true, price: { value: 299900 }, milage: 0 } }]);
+  pages['https://bb2.test/fordon-i-lager/'] = page('https://kund.accesspaket.bytbilcms.com/wp-json/accesspackage/v1');
+  ok(dss.detectDealerProvider(pages['https://bb.test/fordon-i-lager/']) === 'bytbilap', 'Bytbil : extension « triggerfish-bytbil-accesspaket » avec « apiUrl » reconnue (bytbilap)');
+  const r = await dss.fetchDealerStock('https://bb.test/fordon-i-lager/');
+  const k = r.vehicles.find((v) => v.external_id === '19549226'), v2 = r.vehicles.find((v) => v.external_id === '19550000');
+  ok(r.vehicles.length === 2 && k?.km === 65330 && k?.price === 125000 && k?.currency === 'SEK' && k?.gearbox === 'Automatique' && k?.plate === 'XFY99N' && k?.power_ch === 67
+    && k?.url === 'https://bb.test/bil/kia-picanto-1-0-automat-advance-euro-6/' && v2?.body === 'neuve' && v2?.gearbox === 'Manuelle',
+    'Bytbil : km = mil × 10 (6 533 mil → 65 330 km), prix en couronnes, boîte, plaque, chevaux depuis les kW, neuve', r.vehicles.map((v) => [v.external_id, v.km, v.power_ch]));
+  const b2 = await dss.fetchDealerStock('https://bb2.test/fordon-i-lager/');
+  ok(b2.vehicles.length === 0 && b2.warnings.some((w) => /robots\.txt interdit tout/.test(w)), 'Bytbil : API hébergée chez bytbilcms.com non lue (robots.txt interdit tout)', b2.warnings);
+}
+
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);
