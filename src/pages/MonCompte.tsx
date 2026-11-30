@@ -159,7 +159,7 @@ function SignatureSection({ email, userId, displayName, canSend }: { email: stri
     if (!f) return;
     setBusy(true); setNote(null);
     const r = await uploadSignature(email, f);
-    if (r.error) setNote(r.error); else { setNote('Signature enregistrée : elle sera sous tes prochains e-mails (le serveur la relit dans la demi-heure).'); await refresh(); }
+    if (r.error) setNote(r.error); else { setNote('Signature enregistrée : elle sera sous tes prochains e-mails (le serveur la relit dans la minute).'); await refresh(); }
     setBusy(false);
   };
   const remove = async () => {

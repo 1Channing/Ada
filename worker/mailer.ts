@@ -28,6 +28,7 @@ export const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
  *  part sans signature (fail-open) et worker_logs le dit une fois par adresse. */
 export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic';
 const SIGNATURE_TTL_MS = 30 * 60 * 1000;
+const SIGNATURE_IMAGE_TTL_MS = 60 * 1000;
 const signatureCache = new Map<string, { html: string | null; at: number }>();
 
 interface Creds { client_email: string; private_key: string; client_id?: string }
@@ -166,7 +167,9 @@ const signatureImageCache = new Map<string, { img: { bytes: Buffer; type: string
 export async function signatureImage(sender: string): Promise<{ bytes: Buffer; type: string } | null> {
   const key = sender.trim().toLowerCase();
   const hit = signatureImageCache.get(key);
-  if (hit && Date.now() - hit.at < SIGNATURE_TTL_MS) return hit.img;
+  // 30/11 (Achille) : l'absence d'image restait en cache 30 min — une signature déposée juste après un envoi n'apparaissait
+  // pas sur les mails suivants, test compris. Un téléchargement de 40 à 220 Ko par envoi ne coûte rien : une minute suffit.
+  if (hit && Date.now() - hit.at < SIGNATURE_IMAGE_TTL_MS) return hit.img;
   const base = `signatures/${key.replace(/[^a-z0-9._-]/g, '_')}`;
   let img: { bytes: Buffer; type: string } | null = null;
   for (const [ext, type] of [['png', 'image/png'], ['jpg', 'image/jpeg']] as const) {
