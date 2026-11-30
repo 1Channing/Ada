@@ -12,7 +12,8 @@ export function parseFreeLine(line: string): { power_ch: number | null; gearbox:
   const kw = s.match(/(\d{2,3})\s?kw\b/i);
   // Chevaux écrits après la FAMILLE MOTEUR, sans unité (liste SY 17/11 : « BlueHDi 130 », « Hybrid 145 », « Gasolina
   // 100 », « PureTech 130 ») — jamais quand le nombre est une capacité (« eléctrico 50 kWh »).
-  const fam = s.match(/\b(?:bluehdi|puretech|hdi|hybrid|gasolina|diesel|thp|vti|tce|dci|tdi|tsi|tfsi|ecoboost|ecoblue|ecob|multijet|e-?tense|electrico|electrique|t-?gdi|crdi|power|mhev|hev|dig-?t|mivec)\s?(\d{2,3})\b(?!\s?kwh?\b)/i);
+  // « HYBRIDE 145 » (liste WILAR 30/11 : « 308 Berline Allure HYBRIDE 145 AUTO ») : la forme française aussi.
+  const fam = s.match(/\b(?:bluehdi|puretech|hdi|hybride?|gasolina|diesel|thp|vti|tce|dci|tdi|tsi|tfsi|ecoboost|ecoblue|ecob|multijet|e-?tense|electrico|electrique|t-?gdi|crdi|power|mhev|hev|dig-?t|mivec)\s?(\d{2,3})\b(?!\s?kwh?\b)/i);
   // « 2008 180 e-EAT8 », « 208 145 EDCS6 » (catalogue Espagne 20/11) : la puissance juste devant la boîte Stellantis.
   const box = s.match(/\b(\d{2,3})\s?(?:e-?eat8|e-?dcs?6|edcs6|e-?dct\d?)\b/i);
   const power_ch = p ? Number(p[1]) : kw ? Math.round(Number(kw[1]) * 1.36) : fam ? Number(fam[1]) : box ? Number(box[1]) : null;

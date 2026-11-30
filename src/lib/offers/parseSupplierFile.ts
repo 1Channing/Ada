@@ -62,7 +62,7 @@ const HEADER_RULES: Array<[OfferField, RegExp]> = [
   // « Date Imm. » (listes Stellantis/Toyota/Kia 04/11 : quatre fichiers du même fournisseur).
   // « Registration date » / « Fecha de registro » (listes espagnoles Vigo et REBU, 16/11) : la DATE ; « Matrícula »
   // seule est la plaque (elle tombait dans la date par « matricul ») — seules « matriculación / matriculation » datent.
-  ['reg_date', /(reg ?date|registration ?date|fecha de (registro|matricul)|date ?mec|\bmec\b|mise en circ|1 ?i?[eè]?re? ?immat|first ?reg|1st ?reg|\breg\b|erstzulassung|\bez\b|immatriculation|immatricolazione|data immatr|prima immatr|matriculaci|matriculation|date ?imm\b|date ?imm\.|licreg)/],
+  ['reg_date', /(reg ?date|registration ?date|fecha de (registro|matricul)|toelating|eerste registratie|date ?mec|\bmec\b|mise en circ|1 ?i?[eè]?re? ?immat|first ?reg|1st ?reg|\breg\b|erstzulassung|\bez\b|immatriculation|immatricolazione|data immatr|prima immatr|matriculaci|matriculation|date ?imm\b|date ?imm\.|licreg)/],
   ['plate', /(\bimmat|plaque|\bplate\b|registration|\btarga\b|\blicen[cs]e\b|matricula)/],
   // « Milage » (faute courante), « Miltal » / « Mätarställning » / « Mil »
   // (suédois : l'unité est le MIL = 10 km, voir decideKmUnit).
@@ -76,16 +76,18 @@ const HEADER_RULES: Array<[OfferField, RegExp]> = [
   // « Gutachten » (04/11, liste « 14 x Vito Kasten met Gutachten ») : colonne d'expertise, lien dans la cellule.
   ['report_url', /(damage|dommage|schaden|danni).*(report|rapport|link|url|lien)|\bgutachten\b/],
   // « LIVRAISON » (export loueur 18/11 : 330 € de frais de livraison par véhicule) = des frais, comme « Frais (€) ».
-  ['damages', /(damage|dommage|\bfre\b|frais|remise en etat|schaden|\bdanni\b|\bdanos?\b|^livraison$|^delivery( fee)?$)/],
+  // « Schadebedrag » (WILAR, 30/11) : « schade » suffit (« schaden » ne le voyait pas).
+  ['damages', /(damage|dommage|\bfre\b|frais|remise en etat|schade|\bdanni\b|\bdanos?\b|^livraison$|^delivery( fee)?$)/],
   // Prix du NEUF (« Prix catalogue VN », export enchères 30/10) : une référence, pas un prix fournisseur — ignoré (reste en extras).
   ['ignore', /(catalogue|prix neuf|\bvn\b|list price|msrp|neupreis|listino)/],
   // « sin IVA » (hors TVA, listes espagnoles 16/11) = un prix HT.
   ['price_ht', /(proposal|\bht\b|\bnett?o?\b|export|imponibile|exkl|sin iva|excl)/],
   // « Price Brutto » / « Pris » (Suède, Danemark, Norvège) = un prix TTC.
-  ['price_ttc', /(\bttc\b|wholesale|public|gross|brutto|\bprix\b|\bprice\b|\bpreis\b|prezzo|lordo|\bpris\b|precio)/],
+  // « Prijs » (néerlandais) : même règle que « Prix » — à vérifier dans Paramètres (le bandeau le demande).
+  ['price_ttc', /(\bttc\b|wholesale|public|gross|brutto|\bprix\b|\bprice\b|\bpreis\b|prezzo|lordo|\bpris\b|precio|\bprijs\b)/],
   ['report_url', /(appraisal|rapport|report|inspection|expertise|dekra|\burl\b|\blien\b|perizia|tasacion|\blink\b|enlace)/],
   // « Färg/Colour » (suédois), « Farve » (danois), « Farge » (norvégien).
-  ['color', /(colou?r|couleur|farbe|teinte|colore|\bfarg\b|farve|farge)/],
+  ['color', /(colou?r|couleur|farbe|teinte|colore|\bfarg\b|farve|farge|\bkleur\b)/],
   // « COMBUSTIBLE » (espagnol), « Brandstof » (néerlandais).
   ['fuel', /(energy|energie|carburant|fuel|kraftstoff|carburante|alimentazione|bransle|braendstof|drivstoff|combustible|brandstof)|^(f|carb|nrj)$/],
   ['engine', /^(engine|moteur|motorisation|motor|motore)$/],
@@ -102,7 +104,8 @@ const HEADER_RULES: Array<[OfferField, RegExp]> = [
   // « Quantity » (liste VW ID.7 Tourer 02/10) : N exemplaires identiques → N lignes.
   ['quantity', /^(quantity|qty|quantite|quantità|anzahl|stuck|units?|pcs|nombre)$/],
   // « MFG » (Stock Export espagnol 06/11 : MFG = CUPRA, DACIA…), « fabricante », « hersteller ».
-  ['brand', /(brand|marque|\bmake\b|\bmarke\b|constructeur|\bmarca\b|\bmfg\b|fabricante|hersteller)/],
+  // « Merk » (liste WILAR Stellantis, néerlandais, 30/11).
+  ['brand', /(brand|marque|\bmake\b|\bmarke\b|constructeur|\bmarca\b|\bmfg\b|fabricante|hersteller|\bmerk\b)/],
   // « Modell » (suédois / allemand) : la colonne modèle, lue comme ligne libre quand elle porte toute la désignation.
   // « Modelo » (espagnol) : la colonne modèle (stockbook Delta : « F500 ELECTRICO » à côté de « Versión ») ;
   // seule (liste Polo DSG), elle porte toute la désignation et se lit comme ligne libre.
@@ -110,7 +113,7 @@ const HEADER_RULES: Array<[OfferField, RegExp]> = [
   // « Modèle (code) » (liste loueur 18/11 : TRCU, DUCA, 2SER…) : la colonne modèle, en code — résolu plus bas.
   ['model', /^(model|modele|modello|modell|modelo|modl|mdl|modellgruppe|modelgroep|model ?group|baureihe|modellreihe)( code)?$/],
   ['version', /^(modellname|modelnaam|model ?name|carline|trim ?model)$/], // « Carline » (04/11) : « Byd Atto 3 Comfort », « Ev9 Rwd Earth… » — modèle + version
-  ['version', /(version|modele|designation|description|variante|ausfuhrung|vehicule|vehicle|versione|allestimento|descrizione|veicolo|commercial name|nom commercial|denomination|bezeichnung)/],
+  ['version', /(version|modele|designation|description|variante|ausfuhrung|vehicule|vehicle|versione|allestimento|descrizione|veicolo|commercial name|nom commercial|denomination|bezeichnung|uitvoering)/],
 ];
 
 /** Énergies telles qu'ADA les nomme (les fichiers parlent anglais, allemand, français). */
