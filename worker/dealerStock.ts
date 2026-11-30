@@ -33,8 +33,8 @@ import { powerFromText } from '../src/lib/powerText';
 import { pageAll } from '../src/lib/pageAll';
 import { fuelFamily, gearboxFamily } from '../src/lib/vehicleFamilies';
 
-export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms' | 'avaggw' | 'pxcamm';
-const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms', 'avaggw', 'pxcamm'];
+export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms' | 'avaggw' | 'pxcamm' | 'redsuzuki' | 'infomotori' | 'vcardauto' | 'kaiscars' | 'bdtcards' | 'rsausedcar' | 'initialdatafi';
+const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms', 'avaggw', 'pxcamm', 'redsuzuki', 'infomotori', 'vcardauto', 'kaiscars', 'bdtcards', 'rsausedcar', 'initialdatafi'];
 
 /**
  * BOÎTE À APPRENDRE (01/10, demande Channing) : une vitrine inconnue n'est
@@ -410,6 +410,21 @@ export function detectDealerProvider(html: string): DealerProvider | null {
   if (/<span id="cars_count">/.test(html) && /include\/ponuka-search\.php/.test(html) && /<div class="fc-contwrap /.test(html)) return 'ponukacms';
   // avaggw (AVAG, DE / AT, 30/11) : bourse VO TYPO3 « user_avaggwboerse », cartes « vehicle-box » rendues dans la page.
   if (/gwsearchresult vehicle-boxes/.test(html) && /gwsearchresult-headline/.test(html) && /user_avaggwboerse_pi1/.test(html)) return 'avaggw';
+  // redsuzuki (Suzuki Espagne, 30/11) : mini-site officiel « <concession>.redsuzuki.es », cartes « vo-item » à attributs data-*.
+  if (/<span\s+id="counter">\s*\d+/.test(html) && /\.redsuzuki\.es\/vehiculos-ocasion-suzuki/.test(html)
+    && (/<div data-marca="[^"]*" data-motor="[^"]*" data-precio="/.test(html) || /<span\s+id="counter">\s*0\s*</.test(html))) return 'redsuzuki';
+  // infomotori (Gruppo Farina, IT, 30/11) : cartes « car-item » rendues par le serveur, fiches « /ricerca-auto/usate/<marque>/… ».
+  if (/<div class="car-item " id="\d+">/.test(html) && /<div class="car-features">/.test(html) && /\/ricerca-auto\/(?:usate|km0|nuove)\//.test(html)) return 'infomotori';
+  // vcardauto (Pieffe Auto Group, IT, 30/11) : cartes « <article class="vcard " data-code> » (marque, version, specs, prix).
+  if (/<article class="vcard\b[^"]*" data-code="[a-z0-9]+">/.test(html) && /class="vcard__make"/.test(html) && /class="vcard__specs"/.test(html)) return 'vcardauto';
+  // kaiscars (Topauto, EE, 30/11) : cartes « <div class="car" onclick="…?car_id=N"> » + « overalInfo », images « kais_car_img ».
+  if (/<div class="car" onclick="document\.location='[^']*[?&]car_id=\d+'">/.test(html) && /<div class="overalInfo">/.test(html)) return 'kaiscars';
+  // bdtcards (Biltorvet Web, DK, 30/11) : extension WordPress « autoit-dealer-tools », cartes « vehicleCard » + bouton « paging-button ».
+  if (/<div class="vehicleCard\b/.test(html) && /class="make-model"/.test(html) && /autoit-dealer-tools/.test(html)) return 'bdtcards';
+  // rsausedcar (RSA BIL, NO, 30/11) : appli Next.js « legacy-rsabil », page « brukte biler » (voitures par l'API publique du site).
+  if (/<html[^>]*data-nav="legacy-rsabil"/.test(html) && /__usedcar"/.test(html)) return 'rsausedcar';
+  // initialdatafi (Auto Bassadone, FI, 30/11) : appli Vue, tout le stock dans « window.__INITIAL_DATA__ = {…"products":[…]} ».
+  if (/window\.__INITIAL_DATA__\s*=\s*\{/.test(html) && /"products":\[\{"Id":"/.test(html) && /"Kilometrage":/.test(html)) return 'initialdatafi';
   // allwheels (Houman, BE, 27/11) : extension WordPress « All Wheels », cartes « aw-vehicle » rendues dans la page.
   if (/<div class="aw-vehicle">/.test(html) && /class="aw-vehicle-meta"/.test(html)) return 'allwheels';
   // suzukinl (concessions Suzuki NL, 27/11) : page « occasions » d'une concession sur suzuki.nl (composant « Occasion », API publique).
@@ -4989,6 +5004,352 @@ async function scrapeAvagGw(url: string, firstHtml: string): Promise<DealerStock
   if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
   return { provider: 'avaggw', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
 }
+// ── redsuzuki (Espagne, 30/11 : concessions Suzuki — mini-sites officiels « <concession>.redsuzuki.es » de Suzuki Ibérica,
+//    63 mini-sites dont 30 avec des occasions) : toutes les voitures sont dans le HTML de « /vehiculos-ocasion-suzuki » (sans
+//    « ?marca= » : toutes marques), sans pagination ; total « <span id="counter">54</span> ». Carte « <div data-marca
+//    data-motor data-precio data-km class="vo-item"> » : marque (h2), modèle et version (p), « Combustible: GASOLINA »,
+//    « Matriculado: 28/05/2024 », « Kilómetros: 15.500 », « P.V.P. 17.900,00€ », lien « /vehiculos-ocasion-suzuki/<slug> »
+//    Le slug (modèle + date d'immatriculation) ne suffit pas : des voitures de flotte identiques le partagent (Romakuruma,
+//    30/11 : 54 voitures, 33 slugs) → identifiant « slug-km », numéroté s'il se répète. Une page vide (« counter » 0) est
+//    reconnue : 0 voiture, pas un site inconnu. La boîte n'est écrite ni sur la carte ni sur la fiche : lue dans la version
+//    (AGS, AUTO, CVT, AT…), sinon inconnue.
+const redSuzukiGearbox = (v: string): string | null =>
+  /\b(AGS|AUTO|AUT|AUTOM[AÁ]TICO|\d?AT|CVT|DCT|DSG)\b/i.test(v) ? 'Automatique' : /\b(MANUAL|\dMT)\b/i.test(v) ? 'Manuelle' : gearboxOfVersion(v);
+export function parseRedSuzuki(html: string, base: string): DealerVehicle[] {
+  const out: DealerVehicle[] = [];
+  const seen = new Map<string, number>();
+  for (const part of html.split(/<div data-marca="/).slice(1)) {
+    const href = part.match(/href="([^"]*\/vehiculos-ocasion-suzuki\/([a-z0-9][a-z0-9-]*))"/i);
+    if (!href) continue;
+    const brand = hgBrand(htmlText(part.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? '') || (part.match(/^([^"]*)"/)?.[1] ?? ''));
+    const line = htmlText(part.match(/<h2[^>]*>[\s\S]*?<\/h2>\s*<p[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '').replace(/\s+/g, ' ').trim();
+    const version = line.replace(/\p{Lu}{4,}/gu, (w) => (/^(MHEV|PHEV|FHEV|TDCI|CRDI|TFSI|GTDI|ECVT|ALLGRIP)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase()));
+    const title = [brand, version].filter(Boolean).join(' ');
+    const field = (label: string) => htmlText(part.match(new RegExp(`${label}:?\\s*</span>\\s*<span[^>]*>([^<]*)<`, 'i'))?.[1] ?? '').trim() || null;
+    const fuelRaw = field('Combustible');
+    const reg = field('Matriculado');
+    const price = priceOrNull(part.match(/data-precio="(\d+)"/)?.[1]);
+    const km = num(part.match(/data-km="(\d+)"/)?.[1]) ?? num((field('Kil[oó]metros') ?? '').replace(/\D/g, '') || null);
+    const image = part.match(/<img[^>]+src="([^"]+)"/)?.[1] ?? null;
+    const key = `${href[2]}-${km ?? 'x'}`;
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    out.push({
+      external_id: n === 1 ? key : `${key}-${n}`, url: new URL(unesc(href[1]), base).toString(), title, brand, model: splitTitle(title).model, price, currency: 'EUR',
+      km, year: yearOf(reg), fuel: fuelRaw ? fuelRaw.charAt(0) + fuelRaw.slice(1).toLowerCase() : null, gearbox: redSuzukiGearbox(line),
+      plate: null, vin: null, body: null, image, listed_at: null, status: price == null ? 'price_on_request' : null, power_ch: powerFromText(line),
+    });
+  }
+  return out;
+}
+async function scrapeRedSuzuki(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const vehicles = parseRedSuzuki(firstHtml, url);
+  const declared = num(firstHtml.match(/<span\s+id="counter">\s*(\d+)/)?.[1]);
+  const warnings: string[] = [];
+  if (declared != null && vehicles.length < declared) warnings.push(`${vehicles.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
+  return { provider: 'redsuzuki', total: declared ?? vehicles.length, declared, vehicles, pages: 1, warnings };
+}
+// ── infomotori (Italie, 30/11 : Gruppo Farina, concessions Suzuki de Campanie — Pozzuoli, Marcianise ; site ASP.NET) :
+//    cartes « <div class="car-item " id="<n°>"> » rendues par le serveur, 6 par page, pages « ?orderby=lastupdatedown&page=N »
+//    (liens du paginateur), total dans l'onglet actif « Usate <span class="badge">393</span> ». Carte : « model » (marque +
+//    modèle), « version », liste « Carrozzeria / Alimentazione / Chilometraggio / Immatricolazione (7/2023) / Cambio /
+//    Potenza (101 CV (74 kW)) », prix final « price final » (le barré est l'ancien prix), plaque « data-plate ».
+export function parseInfomotori(html: string, base: string): DealerVehicle[] {
+  const out: DealerVehicle[] = [];
+  for (const part of html.split(/<div class="car-item " id="/).slice(1)) {
+    const id = part.match(/^(\d+)"/)?.[1];
+    const href = part.match(/<a href="([^"]*\/ricerca-auto\/[^"]*-(\d+))"/);
+    if (!id || !href) continue;
+    const head = htmlText(part.match(/<span class="model">([\s\S]*?)<\/span>/)?.[1] ?? '').trim();
+    const version = htmlText(part.match(/<span class="version">([\s\S]*?)<\/span>/)?.[1] ?? '').trim();
+    const { brand, model } = splitTitle(head);
+    const rest = model && version.toLowerCase().startsWith(model.toLowerCase()) ? version : [model, version].filter(Boolean).join(' ');
+    const title = [brand, rest].filter(Boolean).join(' ');
+    const feat = (label: string) => htmlText(part.match(new RegExp(`<span>${label}</span>([\\s\\S]*?)</span>`, 'i'))?.[1] ?? '').trim() || null;
+    const price = priceOrNull(euro(part.match(/class="[^"]*\bprice final\b[^"]*">([\s\S]*?)<small|class="[^"]*\bprice final\b[^"]*">([^<]*)</)?.slice(1).find(Boolean) ?? ''));
+    const reg = feat('Immatricolazione');
+    const state = htmlText(part.match(/<span class="label-[a-z]+"[^>]*>\s*<span>([^<]*)<\/span>/)?.[1] ?? '').toLowerCase();
+    out.push({
+      external_id: id, url: new URL(unesc(href[1]), base).toString(), title, brand, model, price, currency: 'EUR',
+      km: kmOf(feat('Chilometraggio')), year: yearOf(reg), fuel: feat('Alimentazione'), gearbox: gearboxOf(feat('Cambio')) ?? gearboxOfVersion(version),
+      plate: part.match(/data-plate="([A-Z0-9]{5,8})"/)?.[1] ?? null, vin: null, body: /nuov/.test(state) ? 'neuve' : feat('Carrozzeria'),
+      image: (() => { const i = part.match(/data-src="([^"]+)"/)?.[1]; return i ? new URL(unesc(i), base).toString() : null; })(),
+      listed_at: null, status: price == null ? 'price_on_request' : null, power_ch: powerFromText(feat('Potenza')),
+    });
+  }
+  return out;
+}
+async function scrapeInfomotori(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  const add = (html: string) => { let n = 0; for (const v of parseInfomotori(html, url)) if (!seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); n++; } return n; };
+  const kind = new URL(url).pathname.match(/\/ricerca-auto\/(usate|km0|nuove)/)?.[1] ?? 'usate';
+  const declared = num(firstHtml.match(new RegExp(`href="[^"]*/ricerca-auto/${kind}/?"[^>]*>[^<]*<span class="badge">(\\d+)<`))?.[1]);
+  const warnings: string[] = [];
+  let pages = 1;
+  const perPage = add(firstHtml);
+  // Lien du paginateur (« …/ricerca-auto/usate?orderby=lastupdatedown&page=2 ») : on garde son adresse, on change le numéro.
+  const link = unesc(firstHtml.match(/href="([^"]*\/ricerca-auto\/[a-z0-9]+\?[^"]*\bpage=)\d+"/)?.[1] ?? '');
+  const cap = declared != null && perPage > 0 ? Math.min(200, Math.ceil(declared / perPage) + 1) : 100;
+  for (let p = 2; link && p <= cap && (declared == null || out.length < declared); p++) {
+    await sleep(PAGE_DELAY_MS);
+    const r = await getTextPatient(new URL(`${link}${p}`, url).toString());
+    if (r.status !== 200) { warnings.push(`page ${p} : HTTP ${r.status}`); break; }
+    if (add(r.text) === 0) break;
+    pages = p;
+  }
+  if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
+  return { provider: 'infomotori', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
+}
+// ── vcardauto (Italie, 30/11 : Pieffe Auto Group — concessions Suzuki des Abruzzes et des Marches ; site maison) : cartes
+//    « <article class="vcard  " data-code="wyy742"> » (classes variables) rendues par le serveur, 20 par page ; pages « /auto/?condizione=usato&
+//    pagina=N » (liens du paginateur). Carte : marque (« vcard__make ») + modèle (titre), version, specs « 04/2023 · 45.650 km ·
+//    Benzina · Manuale », prix « price__value », site « vcard__where », pastilles « Usato / Km 0 / Nuovo ». Pas de total écrit.
+export function parseVcardAuto(html: string, base: string): DealerVehicle[] {
+  const out: DealerVehicle[] = [];
+  for (const part of html.split(/<article class="vcard\b[^"]*" data-code="/).slice(1)) {
+    const code = part.match(/^([a-z0-9]+)"/)?.[1];
+    const href = part.match(/<a class="vcard__link" href="([^"]+)"/)?.[1];
+    if (!code || !href) continue;
+    const brand = htmlText(part.match(/<span class="vcard__make">([\s\S]*?)<\/span>/)?.[1] ?? '').trim() || null;
+    const model = htmlText(part.match(/<h3 class="vcard__title">[\s\S]*?<\/span>([\s\S]*?)<\/h3>/)?.[1] ?? '').trim() || null;
+    const version = htmlText(part.match(/<p class="vcard__version">([\s\S]*?)<\/p>/)?.[1] ?? '').trim();
+    const specs = [...(part.match(/<ul class="vcard__specs">([\s\S]*?)<\/ul>/)?.[1] ?? '').matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => htmlText(m[1]).trim());
+    const date = specs.find((t) => /^\d{1,2}\/(?:19|20)\d{2}$/.test(t)) ?? null;
+    const kmT = specs.find((t) => /\bkm$/i.test(t)) ?? null;
+    const box = specs.find((t) => /manual|automat|sequenzial|robotizzat/i.test(t)) ?? null;
+    const fuel = specs.find((t) => t !== date && t !== kmT && t !== box) ?? null;
+    const badges = (part.match(/<ul class="badges"[\s\S]*?<\/ul>/)?.[0] ?? '').toLowerCase();
+    const price = priceOrNull(euro(htmlText(part.match(/<strong class="price__value">([\s\S]*?)<\/strong>/)?.[1] ?? '')));
+    const title = [brand, model, version].filter(Boolean).join(' ');
+    const image = part.match(/<img[^>]+src="([^"]+)"/)?.[1] ?? null;
+    out.push({
+      external_id: code, url: new URL(unesc(href), base).toString(), title, brand, model, price, currency: 'EUR',
+      km: kmOf(kmT), year: yearOf(date), fuel, gearbox: gearboxOf(box) ?? gearboxOfVersion(version),
+      plate: null, vin: null, body: /badge--nuov/.test(badges) ? 'neuve' : null, image: image ? new URL(unesc(image), base).toString() : null,
+      listed_at: null, status: price == null ? 'price_on_request' : null, power_ch: powerFromText(version),
+      location: htmlText(part.match(/<span class="vcard__where">([\s\S]*?)<\/span>/)?.[1] ?? '').trim() || null,
+    });
+  }
+  return out;
+}
+async function scrapeVcardAuto(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  const add = (html: string) => { let n = 0; for (const v of parseVcardAuto(html, url)) if (!seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); n++; } return n; };
+  const warnings: string[] = [];
+  let pages = 1;
+  add(firstHtml);
+  // Paginateur « /auto/?condizione=usato&pagina=12 » : on garde l'adresse, on change le numéro ; dernier numéro = borne.
+  const links = [...firstHtml.matchAll(/href="([^"]*(?:[?&]|&amp;)pagina=)(\d+)"/g)];
+  const prefix = links[0] ? unesc(links[0][1]) : '';
+  const last = Math.min(100, Math.max(0, ...links.map((m) => Number(m[2]))));
+  for (let p = 2; prefix && p <= last; p++) {
+    await sleep(PAGE_DELAY_MS);
+    const r = await getTextPatient(new URL(`${prefix}${p}`, url).toString());
+    if (r.status !== 200) { warnings.push(`page ${p} : HTTP ${r.status}`); break; }
+    if (add(r.text) === 0) break;
+    pages = p;
+  }
+  return { provider: 'vcardauto', total: out.length, declared: null, vehicles: out, pages, warnings };
+}
+// ── kaiscars (Estonie, 30/11 : Topauto — concessions Suzuki de Tallinn Kristiine et Rocca, Pärnu, Jõhvi ; stock VO commun du
+//    groupe) : cartes « <div class="car" onclick="document.location='…/kasutatud-autod?car_id=31518'"> » rendues par le serveur,
+//    60 par page, pages « ?page=N » à partir de 0, total « Kokku autosid: 83 ». Carte : titre (h2, marque en tête), ligne
+//    « 07.2024, hall metallik, automaat, bensiin, esivedu, odomeetri näit: 55 328 km », prix « newPrice » (« oldPrice » barré).
+export function parseKaisCars(html: string, base: string): DealerVehicle[] {
+  const out: DealerVehicle[] = [];
+  for (const part of html.split(/<div class="car" onclick="document\.location='/).slice(1)) {
+    const link = part.match(/^([^']*[?&]car_id=(\d+))'/);
+    if (!link) continue;
+    const title = htmlText(part.match(/<h2>([\s\S]*?)<\/h2>/)?.[1] ?? '').replace(/\s+/g, ' ').trim();
+    const info = htmlText(part.match(/<div class="overalInfo">\s*<div>([\s\S]*?)<\/div>/)?.[1] ?? '').replace(/\s+/g, ' ').trim();
+    const bits = info.split(',').map((t) => t.trim());
+    const date = info.match(/\b\d{1,2}\.((?:19|20)\d{2})\b/);
+    const box = bits.find((t) => /^(automaat|manuaal|poolautomaat)/i.test(t)) ?? null;
+    const fuel = bits.find((t) => /bensiin|diisel|h[üu]briid|elekter|gaas|lpg|cng|pistikh/i.test(t)) ?? null;
+    const price = priceOrNull(euro(htmlText(part.match(/<div class="newPrice">([\s\S]*?)<\/div>/)?.[1] ?? part.match(/<div class="price[^"]*">([\s\S]*?)<\/div>/)?.[1] ?? '')));
+    const { brand, model } = splitTitle(title);
+    const image = part.match(/<img[^>]+src="([^"]+)"/)?.[1] ?? null;
+    out.push({
+      external_id: link[2], url: new URL(unesc(link[1]), base).toString(), title, brand: hgBrand(brand), model, price, currency: 'EUR',
+      km: kmOf(info.match(/(\d[\d\s]*)\s*km/i)?.[0] ?? null), year: date ? Number(date[1]) : null, fuel, gearbox: gearboxOf(box) ?? gearboxOfVersion(title),
+      plate: null, vin: null, body: null, image, listed_at: null, status: price == null ? 'price_on_request' : null, power_ch: powerFromText(title),
+    });
+  }
+  return out;
+}
+async function scrapeKaisCars(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  const add = (html: string) => { let n = 0; for (const v of parseKaisCars(html, url)) if (!seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); n++; } return n; };
+  const declared = num(firstHtml.match(/Kokku autosid:\s*(\d+)/)?.[1]);
+  const warnings: string[] = [];
+  let pages = 1;
+  const perPage = add(firstHtml);
+  const cap = declared != null && perPage > 0 ? Math.min(50, Math.ceil(declared / perPage)) : 20;
+  for (let p = 1; p < cap && (declared == null || out.length < declared); p++) {
+    await sleep(PAGE_DELAY_MS);
+    const u = new URL(url); u.searchParams.set('page', String(p));
+    const r = await getTextPatient(u.toString());
+    if (r.status !== 200) { warnings.push(`page ${p + 1} : HTTP ${r.status}`); break; }
+    if (add(r.text) === 0) break;
+    pages = p + 1;
+  }
+  if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
+  return { provider: 'kaiscars', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
+}
+// ── bdtcards (Danemark, 30/11 : 28 concessions Suzuki sur « Biltorvet Web » d'AutoIT — extension WordPress
+//    « autoit-dealer-tools ») : les 24 premières cartes « vehicleCard » sont dans la page ; les suivantes viennent du bouton
+//    « Indlæs flere » : POST {restUrl}autoit-dealer-tools/v1/vehiclesearch/search_paging, corps « action=vehicle_search_paging&
+//    currentPage=N&start=24·N&limit=24 » (N = 1, 2… jusqu'à data-amount-of-pages − 1), réponse = chaîne JSON du HTML des cartes.
+//    Public, sans clé ni nonce (le script du site fait la même chose) ; robots.txt n'interdit que « ?bdt_actiontype= ».
+//    Carte : lien « …/<marque>/<slug>/AD<n°>/ », « make-model », « variant », « Kontantpris » en couronnes, Årgang, KM,
+//    Drivmiddel ; étiquettes « Solgt » (vendue), « Fabriksny » (neuve). La boîte n'est écrite que dans la version (« Aut. », CVT…).
+export function parseBdtCards(html: string, base: string): DealerVehicle[] {
+  const out: DealerVehicle[] = [];
+  for (const part of html.split(/<div class="vehicleCard\b/).slice(1)) {
+    const href = part.match(/<a href="([^"]*\/(AD\d+)\/?)"/);
+    if (!href) continue;
+    const head = htmlText(part.match(/<span class="make-model">([\s\S]*?)<\/span>/)?.[1] ?? '').trim();
+    const variant = htmlText(part.match(/<span class="variant">([\s\S]*?)<\/span>/)?.[1] ?? '').trim();
+    // « vehicleParamValue electricIcon » sur les électriques (30/11).
+    const param = (label: string) => htmlText(part.match(new RegExp(`<span class="vehicleParamValue[^"]*">([^<]*)</span>\\s*<span class="vehicleParamLabel">${label}</span>`, 'i'))?.[1] ?? '').trim() || null;
+    const labels = [...part.matchAll(/<span class="vehicleLabel ([^"]*)">/g)].map((m) => m[1].toLowerCase());
+    const priceT = htmlText(part.match(/<span class="price[^"]*primary-price-card">([\s\S]*?)<\/span>/)?.[1] ?? '');
+    const price = priceOrNull(priceT.replace(/[^\d]/g, ''));
+    const { brand, model } = splitTitle(head);
+    const title = [head, variant].filter(Boolean).join(' ');
+    const kmT = param('KM');
+    out.push({
+      external_id: href[2], url: new URL(unesc(href[1]), base).toString(), title, brand, model, price, currency: 'DKK',
+      km: kmT != null ? num(kmT.replace(/[^\d]/g, '')) : null, year: yearOf(param('Årgang')), fuel: param('Drivmiddel'),
+      gearbox: /\baut\.?(\s|$)/i.test(variant) ? 'Automatique' : gearboxOfVersion(variant),
+      plate: null, vin: null, body: labels.some((l) => /fabriksny/.test(l)) ? 'neuve' : null, image: part.match(/<img[^>]+src="([^"]+)"/)?.[1] ?? null,
+      listed_at: null, status: labels.some((l) => /solgt/.test(l)) ? 'sold' : labels.some((l) => /reserveret/.test(l)) ? 'reserved' : price == null ? 'price_on_request' : null,
+      power_ch: powerFromText(variant),
+    });
+  }
+  return out;
+}
+async function scrapeBdtCards(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  const add = (html: string) => { let n = 0; for (const v of parseBdtCards(html, url)) if (!seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); n++; } return n; };
+  add(firstHtml);
+  const warnings: string[] = [];
+  const btn = firstHtml.match(/<button[^>]*id="paging-button"[^>]*>/)?.[0] ?? '';
+  const attr = (k: string) => num(btn.match(new RegExp(`data-${k}="(\\d+)"`))?.[1]);
+  const amount = Math.min(60, attr('amount-of-pages') ?? 1), limit = attr('limit') ?? 24;
+  const rest = unesc(firstHtml.match(/ajax_config = \{"restUrl":"([^"]+)"/)?.[1]?.replace(/\\\//g, '/') ?? `${new URL(url).origin}/wp-json/`);
+  let pages = 1;
+  for (let n = attr('current-page') ?? 1; n < amount; n++) {
+    await sleep(PAGE_DELAY_MS);
+    const body = new URLSearchParams({ action: 'vehicle_search_paging', currentPage: String(n), start: String(n * limit), limit: String(limit) }).toString();
+    const r = await getTextPatient(`${rest}autoit-dealer-tools/v1/vehiclesearch/search_paging`, { method: 'POST', body, headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', accept: 'application/json' } });
+    if (r.status !== 200) { warnings.push(`page ${n + 1} : HTTP ${r.status}`); break; }
+    let html = '';
+    try { html = String(JSON.parse(r.text)); } catch { warnings.push(`page ${n + 1} : réponse illisible`); break; }
+    if (add(html) === 0) break;
+    pages = n + 1;
+  }
+  return { provider: 'bdtcards', total: out.length, declared: null, vehicles: out, pages, warnings };
+}
+// ── rsausedcar (Norvège, 30/11 : RSA BIL — groupe de l'importateur Suzuki, 11 agences) : la page « /brukte-biler » est une
+//    appli Next.js sans voiture dans le HTML ; elle lit l'API publique du site, GET /api/usedcar?sort=0&offset=N&hits=24
+//    (Accept: application/json ; robots.txt : « Allow: / ») → { documentList: { numberOfHits, documents: [...] } }, données
+//    Wayke. Une fiche par agence : la vitrine porte « ?branch=RSA+BIL+Oslo », repris tel quel dans l'appel (sans lui : tout
+//    le groupe). ATTENTION, « mileage » est en mil norvégiens (10 km) : le compteur vrai est « odometerReading.value »
+//    (unité « Kilometer ») — 30/11 : mileage 9031, odometerReading 90 316 km. Fiche : /brukte-biler/<id>.
+interface RsaDoc {
+  _id?: string; id?: string; title?: string; salesName?: string; manufacturer?: string; modelSeries?: string; modelYear?: number; price?: number;
+  mileage?: number; odometerReading?: { unit?: string; value?: number }; fuelType?: string; gearboxType?: string; registrationNumber?: string;
+  status?: string; itemPublished?: string; deductibleVat?: boolean; position?: { city?: string }; branches?: Array<{ name?: string }>;
+  featuredImage?: { files?: Array<{ formats?: Array<{ format?: string; url?: string }> }> };
+}
+export function rsaVehicle(d: RsaDoc, origin: string): DealerVehicle | null {
+  const id = d._id ?? d.id;
+  if (!id) return null;
+  const odo = d.odometerReading;
+  const km = odo?.value != null && /kilomet/i.test(odo.unit ?? '') ? num(odo.value) : d.mileage != null ? num(d.mileage * 10) : null;
+  const price = priceOrNull(d.price);
+  const title = (d.title ?? [d.manufacturer, d.salesName ?? d.modelSeries].filter(Boolean).join(' ')).trim();
+  const formats = d.featuredImage?.files?.[0]?.formats ?? [];
+  return {
+    external_id: id, url: `${origin}/brukte-biler/${id}`, title: `${title}${d.deductibleVat ? ' · TVA récupérable' : ''}`, brand: d.manufacturer ?? null,
+    model: d.modelSeries ?? null, price, currency: 'NOK', km, year: num(d.modelYear), fuel: d.fuelType ?? null, gearbox: gearboxOf(d.gearboxType ?? null),
+    plate: d.registrationNumber ?? null, vin: null, body: null, image: (formats.find((f) => f.format === '770x514') ?? formats[0])?.url ?? null,
+    listed_at: d.itemPublished ? new Date(d.itemPublished).toISOString() : null, location: d.position?.city ?? d.branches?.[0]?.name ?? null,
+    status: /sold|solgt/i.test(d.status ?? '') ? 'sold' : /reserv/i.test(d.status ?? '') ? 'reserved' : price == null ? 'price_on_request' : null,
+    power_ch: powerFromText(d.salesName ?? title),
+  };
+}
+async function scrapeRsaUsedCar(url: string): Promise<DealerStockResult> {
+  const u = new URL(url);
+  const branch = u.searchParams.get('branch');
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  const warnings: string[] = [];
+  let declared: number | null = null, pages = 0;
+  for (let offset = 0; offset < 5000; offset += 24) {
+    if (offset) await sleep(PAGE_DELAY_MS);
+    const q = new URLSearchParams({ sort: '0', offset: String(offset), hits: '24' });
+    if (branch) q.set('branch', branch);
+    const r = await getTextPatient(`${u.origin}/api/usedcar?${q}`, { headers: { accept: 'application/json' } });
+    if (r.status !== 200) { warnings.push(`page ${pages + 1} : HTTP ${r.status}`); break; }
+    let j: { documentList?: { numberOfHits?: number; documents?: RsaDoc[] } };
+    try { j = JSON.parse(r.text); } catch { warnings.push(`page ${pages + 1} : réponse illisible`); break; }
+    declared = num(j.documentList?.numberOfHits) ?? declared;
+    const docs = j.documentList?.documents ?? [];
+    pages++;
+    let n = 0;
+    for (const d of docs) { const v = rsaVehicle(d, u.origin); if (v && !seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); n++; } }
+    if (n === 0 || (declared != null && out.length >= declared)) break;
+  }
+  if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
+  return { provider: 'rsausedcar', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
+}
+// ── initialdatafi (Finlande, 30/11 : Auto Bassadone — Espoo, Turku, Vantaa, Tampere ; groupe de l'importateur Suzuki) : la
+//    page « /vaihtoautot » porte TOUT le stock du groupe dans « window.__INITIAL_DATA__ = {…} », clé « products » (765
+//    voitures le 30/11 ; Id = immatriculation, Make, ModelSerie, Model (version), ModelUrl, Price, Kilometrage, ModelYear,
+//    DrivingForce, Transmission, Location, BodyType, ProductParameters.FirstRegistrationDate). Une seule requête, sans clé ;
+//    robots.txt autorise /vaihtoautot. Une fiche par site : la vitrine porte « ?sijainti=<ville> » (paramètre lu par ADA
+//    seulement — le site l'ignore et rend tout), les voitures des autres villes sont écartées. Fiche : /vaihtoautot/<ModelUrl>.
+interface FiProduct {
+  Id?: string; Make?: string; ModelSerie?: string; Model?: string; ModelUrl?: string; Price?: number; Kilometrage?: number; ModelYear?: number;
+  DrivingForce?: string; Transmission?: string; Location?: string; BodyType?: string; CoverImage?: string; ProductParameters?: { FirstRegistrationDate?: string };
+}
+export function parseInitialDataFi(html: string, base: string): DealerVehicle[] {
+  const m = html.match(/window\.__INITIAL_DATA__\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/);
+  if (!m) return [];
+  let data: { products?: FiProduct[] };
+  try { data = JSON.parse(m[1]); } catch { return []; }
+  const origin = new URL(base).origin;
+  const out: DealerVehicle[] = [];
+  for (const p of data.products ?? []) {
+    if (!p.Id) continue;
+    const version = (p.Model ?? '').replace(/\s*\/\s*/g, ' / ').replace(/[\s/]+$/, '').trim();
+    const title = [p.Make, p.ModelSerie, version].filter(Boolean).join(' ');
+    const price = priceOrNull(p.Price);
+    const first = p.ProductParameters?.FirstRegistrationDate;
+    out.push({
+      external_id: p.Id, url: p.ModelUrl ? `${origin}/vaihtoautot/${p.ModelUrl}` : null, title, brand: p.Make ?? null, model: p.ModelSerie ?? null, price, currency: 'EUR',
+      km: num(p.Kilometrage), year: num(p.ModelYear) ?? yearOf(first), fuel: p.DrivingForce ?? null, gearbox: /ei tietoa/i.test(p.Transmission ?? '') ? gearboxOfVersion(version) : gearboxOf(p.Transmission ?? null),
+      plate: /^[A-ZÅÄÖ]{1,3}-\d{1,3}$/.test(p.Id) ? p.Id : null, vin: null, body: p.BodyType ?? null,
+      image: p.CoverImage ? `https://res.cloudinary.com/dpv5wcflq/image/upload/${p.CoverImage}` : null,
+      listed_at: null, location: p.Location ?? null, status: price == null ? 'price_on_request' : null, power_ch: powerFromText(version),
+    });
+  }
+  return out;
+}
+async function scrapeInitialDataFi(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const where = (new URL(url).searchParams.get('sijainti') ?? '').trim().toLowerCase();
+  const all = parseInitialDataFi(firstHtml, url);
+  const vehicles = where ? all.filter((v) => (v.location ?? '').toLowerCase() === where) : all;
+  const warnings: string[] = [];
+  if (where && !vehicles.length && all.length) warnings.push(`aucune voiture à « ${where} » sur ${all.length} (villes : ${[...new Set(all.map((v) => v.location))].join(', ')})`);
+  return { provider: 'initialdatafi', total: vehicles.length, declared: vehicles.length, vehicles, pages: 1, warnings };
+}
 // ── suzukinl (concessions Suzuki des Pays-Bas, 27/11) : la page « occasions » d'une concession sur suzuki.nl
 //    (« /auto/dealers/<n°>/<nom>/occasions/ ») porte un composant « Occasion » avec l'adresse de l'API publique de Suzuki
 //    (data-prop-occasion-api-url, POST JSON sans clé ni jeton) et le n° de la concession (data-prop-dealer). Corps :
@@ -9027,6 +9388,13 @@ export async function fetchDealerStock(url: string, onProgress?: StockProgress):
   if (provider === 'bee2link') return scrapeBee2link(url, first.text);
   if (provider === 'ponukacms') return scrapePonukaCms(url, first.text);
   if (provider === 'avaggw') return scrapeAvagGw(url, first.text);
+  if (provider === 'redsuzuki') return scrapeRedSuzuki(url, first.text);
+  if (provider === 'infomotori') return scrapeInfomotori(url, first.text);
+  if (provider === 'vcardauto') return scrapeVcardAuto(url, first.text);
+  if (provider === 'kaiscars') return scrapeKaisCars(url, first.text);
+  if (provider === 'bdtcards') return scrapeBdtCards(url, first.text);
+  if (provider === 'rsausedcar') return scrapeRsaUsedCar(url);
+  if (provider === 'initialdatafi') return scrapeInitialDataFi(url, first.text);
   if (provider === 'nextcars') return scrapeNextCars(url, first.text);
   if (provider === 'eveho') return scrapeEveho(url, first.text);
   if (provider === 'autopalace') return scrapeAutopalace(url, first.text);

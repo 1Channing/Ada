@@ -1502,5 +1502,202 @@ console.log('\n=== RELEVÉ DE NUIT (30/11) : VITRINES HEBDOMADAIRES RÉPARTIES S
     'rang du jour : sept jours de suite = sept nuits différentes, la semaine suivante retombe sur la même', idx);
 }
 
+console.log('\n=== SUZUKI ESPAGNE (30/11) : MINI-SITES OFFICIELS « <concession>.redsuzuki.es » (redsuzuki) ===\n');
+{
+  const dsr = await import('../worker/dealerStock');
+  // Gabarit réel (Romakuruma, 30/11) : cartes « vo-item » à attributs data-*, tout dans la page, compteur « counter ».
+  const card = (marca: string, motor: string, precio: string, km: string, version: string, fuel: string, reg: string, kmT: string, pvp: string, slug: string, plate: string) => `
+                                    <div data-marca="${marca}" data-motor="${motor}" data-precio="${precio}"
+                        data-km="${km}"
+                        class="vo-item row mb-8 pb-8 match u-border-bottom-color-grey-700
+
+                        ">
+                        <div class="col-12 col-lg-5 b-slider" style="height: auto !important"><div class="swiper-container swiper-vo-1"><div class="swiper-wrapper">
+            <img class="u-width-100 swiper-slide" src="https://fls.test/static-assets/img/rk/VO/${plate}/0_a.jpg" alt="${slug}"></div></div></div>
+                        <div class="col-12 col-lg-7"><div class="row"><div class="col-12 col-md-8">
+                            <h2 class="my-2 b-text b-text--4xl b-text--font-tertiary b-text--letter-spacing-s">${marca}</h2>
+                            <p class="my-2 b-text b-text--2xl b-text--color-grey-700 b-text--letter-spacing-s b-text--font-weight-bold">${version}</p>
+                            <div><span class="b-text b-text--xl">${motor}</span> <span class="mx-3 b-text b-text--color-grey-700">|</span>
+                                <span class="b-text b-text--font-tertiary b-text--xl b-text--font-weight-bold">Combustible: </span>
+                                <span class="b-text b-text--font-tertiary b-text--xl b-text--color-grey-700 b-text--font-weight-bold">${fuel}</span>
+                                <span class="b-text b-text--font-tertiary b-text--xl b-text--font-weight-bold">Matriculado: </span>
+                                <span class="b-text b-text--font-tertiary b-text--xl b-text--color-grey-700 b-text--font-weight-bold">${reg}</span> <br>
+                                <span class="b-text b-text--font-tertiary b-text--xl b-text--font-weight-bold">Kilómetros: </span>
+                                <span class="b-text b-text--font-tertiary b-text--xl b-text--color-grey-700 b-text--font-weight-bold">${kmT}</span></div></div>
+                            <div class="col-12 col-md-4 d-flex align-items-center u-line-left"><span class="mr-4 b-text">P.V.P.</span> <span class="b-text b-text--4xl">${pvp}</span></div></div>
+                        <div class="mb-6 pb-7 pt-6">Admitimos tu coche como parte de pago.</div>
+                        <a class="b-btn" href="https://rk.redsuzuki.es/vehiculos-ocasion-suzuki/${slug}">Ver detalles</a></div></div>`;
+  const page = (n: number, cards: string) => `<html><body><a href="https://rk.redsuzuki.es/vehiculos-ocasion-suzuki">VO</a>
+    <p class="mt-10 mb-9 b-text">Coches encontrados <span
+                    id="counter">${n}</span></p><div class="mt-9 pt-4">${cards}</div></body></html>`;
+  const u = 'https://rk.redsuzuki.es/vehiculos-ocasion-suzuki';
+  pages[u] = page(4, card('SUZUKI', 'G', '25900', '9500', 'S-CROSS 1.4 BOOSTER MHEV S2 129 5P', 'GASOLINA', '27/06/2025', '9.500', '25.900,00€', 'suzuki-s-cross-14-booster-mhev-s2-129-5p-27062025', '1111AAA')
+    + card('SUZUKI', 'G', '25900', '13000', 'S-CROSS 1.4 BOOSTER MHEV S2 129 5P', 'GASOLINA', '27/06/2025', '13.000', '25.900,00€', 'suzuki-s-cross-14-booster-mhev-s2-129-5p-27062025', '2222BBB')
+    + card('SUZUKI', 'G', '27400', '50', 'VITARA 1.4 BOOSTER MHEV S2 AUTO 110 5P', 'GASOLINA', '29/12/2025', '50', '27.400,00€', 'suzuki-vitara-14-booster-mhev-s2-auto-110-5p-29122025', '3333CCC')
+    + card('RENAULT', '-', '2800', '175000', 'LAGUNA FAM.', 'Diesel', '-', '175.000', '2.800,00€', 'renault-laguna-fam', '4444DDD'));
+  const empty = 'https://vacio.redsuzuki.es/vehiculos-ocasion-suzuki';
+  pages[empty] = `<html><body><a href="https://vacio.redsuzuki.es/vehiculos-ocasion-suzuki">VO</a><p>Coches encontrados <span id="counter">0</span></p></body></html>`;
+  ok(dsr.detectDealerProvider(pages[u]) === 'redsuzuki' && dsr.detectDealerProvider(pages[empty]) === 'redsuzuki', 'Suzuki Espagne : mini-site « redsuzuki.es » reconnu, même vide (compteur 0)');
+  const r = await dsr.fetchDealerStock(u);
+  const [a, b, vit, lag] = r.vehicles;
+  ok(r.vehicles.length === 4 && r.declared === 4 && a?.external_id !== b?.external_id && a?.external_id === 'suzuki-s-cross-14-booster-mhev-s2-129-5p-27062025-9500'
+    && a?.brand === 'Suzuki' && a?.model === 'S-Cross' && a?.title === 'Suzuki S-Cross 1.4 Booster MHEV S2 129 5P' && a?.price === 25900 && a?.km === 9500 && a?.year === 2025 && a?.fuel === 'Gasolina'
+    && a?.url === 'https://rk.redsuzuki.es/vehiculos-ocasion-suzuki/suzuki-s-cross-14-booster-mhev-s2-129-5p-27062025' && vit?.gearbox === 'Automatique' && lag?.brand === 'Renault' && lag?.year === null && lag?.fuel === 'Diesel',
+    'Suzuki Espagne : deux voitures de flotte au même slug gardées toutes deux (identifiant slug-km), marque, modèle, prix, km, année, énergie, boîte « AUTO », autre marque', r.vehicles.map((v) => [v.external_id, v.title, v.gearbox, v.year]));
+  const e = await dsr.fetchDealerStock(empty);
+  ok(e.provider === 'redsuzuki' && e.vehicles.length === 0 && e.declared === 0, 'Suzuki Espagne : mini-site sans occasion = 0 voiture (pas « site inconnu »)', e);
+}
+
+console.log('\n=== ITALIE (30/11) : GRUPPO FARINA, CARTES « car-item » (infomotori), PAGINATEUR « orderby=lastupdatedown&page=N » ===\n');
+{
+  const dsi = await import('../worker/dealerStock');
+  const card = (id: string, path: string, head: string, version: string, fuel: string, km: string, reg: string, cambio: string, cv: string, price: string, plate: string, label = 'usato') => `
+    <div class="car-item " id="${id}"> <div class="car-item-wrapper"> <div class="img-box"> <div class="img-gallery owl-carousel">
+      <a href="/ricerca-auto/usate/${path}-${id}"> <img class="owl-lazy" data-src="/images/vehicles/${id}/0/large" alt="${head}" /> </a> </div>
+      <span class="label-used" style="text-transform: uppercase;"> <span>${label}</span> </span> </div>
+      <div class="car-data"> <div class="info"> <a href="/ricerca-auto/usate/${path}-${id}"> <span class="model">${head}</span> <span class="version">${version}</span> </a>
+      <div class="car-features"> <ul class="list-unstyled _split"> <li> <span> <span>Carrozzeria</span> Crossover 5 porte </span> </li>
+        <li><span><span>Alimentazione</span> ${fuel}</span></li> <li><span><span>Chilometraggio</span> ${km}</span></li>
+        <li><span><span>Immatricolazione</span> ${reg}</span></li> <li><span><span>Cambio</span> ${cambio}</span></li> <li><span><span>Potenza</span> ${cv}</span></li> </ul> </div> </div> </div>
+      <div class="_row ctas-srp"> <div class="retail"> <span class="strikethrough">€ 99.999</span> </div>
+      <a href="/ricerca-auto/usate/${path}-${id}" class="_btn _btn-price _btn-md _btn-block price final">€ ${price} <small> PROMO </small></a>
+      <a class="btn btn-sm btn-primary" data-vehicle="${head}" data-plate="${plate}"> Richiedi info</a> </div> </div> </div>`;
+  const page = (cards: string, pager: string) => `<ul><li><a class=" active" href="/ricerca-auto/usate/" data-item="usato">Usate <span class="badge">3</span></a></li></ul>
+    <div class="results">${cards}</div><ul class="pagination">${pager}</ul>`;
+  const u = 'https://farina.test/ricerca-auto/usate/';
+  const pager = '<li><a href="https://farina.test:443/ricerca-auto/usate?orderby=lastupdatedown&amp;page=1">1</a></li><li><a href="https://farina.test:443/ricerca-auto/usate?orderby=lastupdatedown&amp;page=2">2</a></li>';
+  pages[u] = page(card('4812917', 'renault/captur/captur-10-tce-techno-gpl-100cv', 'Renault Captur', 'Captur 1.0 tce techno gpl 100cv', 'GPL', '66.328 km', '7/2023', 'Manuale', '101 CV (74 kW)', '16.400', 'GN418YF')
+    + card('4795537', 'suzuki/ignis/ignis-12h-top-2wd', 'Suzuki Ignis', 'Ignis 1.2h top 2wd', 'Elettrica/benzina', '54.189 km', '3/2023', 'Automatico', '83 CV (61 kW)', '14.900', 'GN323YA'), pager);
+  // Le « :443 » du lien du paginateur disparaît dans new URL() : la page 2 est demandée sans lui.
+  pages['https://farina.test/ricerca-auto/usate?orderby=lastupdatedown&page=2'] = page(card('4700001', 'suzuki/vitara/vitara-14-hybrid', 'Suzuki Vitara', 'Vitara 1.4 hybrid 4wd allgrip', 'Elettrica/benzina', '12.000 km', '1/2025', 'Manuale', '129 CV (95 kW)', '24.900', 'GT111AA'), pager);
+  ok(dsi.detectDealerProvider(pages[u]) === 'infomotori', 'Gruppo Farina : cartes « car-item » + « car-features » + « /ricerca-auto/usate/ » reconnues (infomotori)');
+  const r = await dsi.fetchDealerStock(u);
+  const cap = r.vehicles.find((v) => v.external_id === '4812917'), ign = r.vehicles.find((v) => v.external_id === '4795537'), vit = r.vehicles.find((v) => v.external_id === '4700001');
+  ok(r.vehicles.length === 3 && r.declared === 3 && r.pages === 2 && cap?.title === 'Renault Captur 1.0 tce techno gpl 100cv' && cap?.brand === 'Renault' && cap?.model === 'Captur'
+    && cap?.price === 16400 && cap?.km === 66328 && cap?.year === 2023 && cap?.fuel === 'GPL' && cap?.gearbox === 'Manuelle' && cap?.power_ch === 101 && cap?.plate === 'GN418YF'
+    && cap?.url === 'https://farina.test/ricerca-auto/usate/renault/captur/captur-10-tce-techno-gpl-100cv-4812917' && ign?.gearbox === 'Automatique' && vit?.year === 2025,
+    'Gruppo Farina : prix final (pas le barré), km, immatriculation, énergie, boîte, chevaux, plaque, page 2 par le lien du paginateur', r.vehicles.map((v) => [v.external_id, v.price, v.gearbox]));
+}
+
+console.log('\n=== ITALIE (30/11) : PIEFFE AUTO GROUP, CARTES « vcard » (vcardauto), PAGES « &amp;pagina=N » ===\n');
+{
+  const dsv = await import('../worker/dealerStock');
+  const card = (code: string, path: string, make: string, model: string, version: string, specs: string[], price: string, where: string, badge = 'usato') => `<article class="vcard  " data-code="${code}">
+  <a class="vcard__link" href="/auto/${path}-${code}/">
+    <div class="vcard__media"><img class="" src="/media/${code}-960.webp" alt="${make} ${model}"></div>
+    <div class="vcard__body"> <ul class="badges" aria-label="Caratteristiche"><li class="badge badge--${badge}">${badge}</li></ul>
+      <h3 class="vcard__title"><span class="vcard__make">${make}</span> ${model}</h3>
+      <p class="vcard__version">${version}</p>
+      <ul class="vcard__specs">${specs.map((x) => `<li>${x}</li>`).join('')}</ul>
+      <div class="vcard__foot"> <div class="price "> <strong class="price__value">${price} €</strong> </div> <span class="vcard__where"> ${where}</span> </div> </div> </a> </article>`;
+  const promo = '<article class="vcard cp-vcard"><a class="cp-vcard__link" href="/campagne/black-friday/"><p class="cp-vcard__titolo">Black Friday</p></a></article>';
+  const pager = '<nav><a href="/auto/?condizione=usato&amp;pagina=2">2</a></nav>';
+  const u = 'https://pieffe.test/auto/usate/';
+  pages[u] = `<div class="vgrid">${promo}${card('3xspcb', 'toyota/yaris-cross/yaris-cross-1-5-hybrid-5p-e-cvt-lounge', 'Toyota', 'Yaris Cross', '1.5 Hybrid 5p. E-CVT Lounge', ['04/2022', '42.940 km', 'Ibrida', 'Automatico'], '23.200', 'Mosciano')}</div>${pager}`;
+  pages['https://pieffe.test/auto/?condizione=usato&pagina=2'] = `<div class="vgrid">${card('wyy742', 'jeep/avenger/avenger-1-2-turbo-altitude', 'Jeep', 'Avenger', '1.2 Turbo Altitude', ['04/2023', '45.650 km', 'Benzina', 'Manuale'], '17.800', 'San Benedetto del Tronto')}</div>${pager}`;
+  ok(dsv.detectDealerProvider(pages[u]) === 'vcardauto', 'Pieffe : cartes « vcard » à data-code reconnues (vcardauto), la carte promotionnelle ignorée');
+  const r = await dsv.fetchDealerStock(u);
+  const y = r.vehicles.find((v) => v.external_id === '3xspcb'), j = r.vehicles.find((v) => v.external_id === 'wyy742');
+  ok(r.vehicles.length === 2 && r.pages === 2 && y?.title === 'Toyota Yaris Cross 1.5 Hybrid 5p. E-CVT Lounge' && y?.brand === 'Toyota' && y?.model === 'Yaris Cross' && y?.price === 23200
+    && y?.km === 42940 && y?.year === 2022 && y?.fuel === 'Ibrida' && y?.gearbox === 'Automatique' && y?.location === 'Mosciano'
+    && j?.gearbox === 'Manuelle' && j?.url === 'https://pieffe.test/auto/jeep/avenger/avenger-1-2-turbo-altitude-wyy742/',
+    'Pieffe : marque, modèle, version, prix, km, mois/année, énergie, boîte, site ; page 2 par le lien « &amp;pagina=2 »', r.vehicles.map((v) => [v.external_id, v.title, v.gearbox]));
+}
+
+console.log('\n=== ESTONIE (30/11) : TOPAUTO, CARTES « car » À car_id (kaiscars), PAGES « ?page=N » DEPUIS 0 ===\n');
+{
+  const dsk = await import('../worker/dealerStock');
+  const card = (id: string, title: string, info: string, price: string, old = '') => `\t\t\t<div class="car" onclick="document.location='https://kais.test/et/kasutatud-autod?car_id=${id}'">
+\t\t\t<div class="carInsideContainer"><div class="photo" ><div class="photoContent"><img loading="lazy" border="0" src="https://kais.test/cache/vsp/public/kais_car_img/_500x375x1/-1000_${id}.jpg" alt="${title}" /></div></div>
+\t\t\t\t<div class="dataContent">\n\t\t\t\t\t<h2>${title}</h2>\n\t\t\t\t\t<div class="overalInfo">\n\t\t\t\t\t\t<div>${info}</div>\t\t\n\t\t\t\t\t</div>
+\t\t\t\t\t<div class="priceInfo">\n\t\t\t\t\t\t<div class="newPrice">${price} &euro;</div>${old ? `\n\t\t\t\t\t\t<div class="oldPrice">${old} &euro;</div>` : ''}\n\t\t\t\t\t</div>\n\t\t\t\t</div>\n\t\t\t</div>\n\t\t</div>`;
+  const u = 'https://kais.test/et/kasutatud-autod';
+  const head = (n: number) => `<div class="imported_cars_list_header">\n\t<strong>Kokku autosid: ${n}</strong>, kuvan 1-1</div>`;
+  pages[u] = `${head(2)}<div class="importedCarsListContainer usedCarsList wrap">${card('31518', 'CUPRA Leon Sportstourer Cupra 2.0 180 kW', '07.2024, hall metallik, automaat, bensiin, esivedu, odomeetri näit: 55 328 km', '27 500', '28 900')}</div>`;
+  pages[`${u}?page=1`] = `${head(2)}<div class="importedCarsListContainer usedCarsList wrap">${card('22134', 'Suzuki Vitara 1.4 Hybrid 95 kW', '03.2022, valge, manuaal, bensiin/elekter, nelikvedu, odomeetri näit: 41 000 km', '18 900')}</div>`;
+  ok(dsk.detectDealerProvider(pages[u]) === 'kaiscars', 'Topauto : cartes « car » à car_id + « overalInfo » reconnues (kaiscars)');
+  const r = await dsk.fetchDealerStock(u);
+  const c = r.vehicles.find((v) => v.external_id === '31518'), v2 = r.vehicles.find((v) => v.external_id === '22134');
+  ok(r.vehicles.length === 2 && r.declared === 2 && r.pages === 2 && c?.price === 27500 && c?.km === 55328 && c?.year === 2024 && c?.fuel === 'bensiin' && c?.gearbox === 'Automatique'
+    && c?.url === 'https://kais.test/et/kasutatud-autod?car_id=31518' && v2?.brand === 'Suzuki' && v2?.model === 'Vitara' && v2?.gearbox === 'Manuelle' && v2?.km === 41000 && v2?.year === 2022,
+    'Topauto : prix « newPrice » (pas l\'ancien), km, mois.année, énergie, boîte (automaat / manuaal), page 2 « ?page=1 »', r.vehicles.map((v) => [v.external_id, v.price, v.gearbox, v.km]));
+}
+
+console.log('\n=== DANEMARK (30/11) : BILTORVET WEB (bdtcards), 24 CARTES PUIS « search_paging » EN POST ===\n');
+{
+  const dsb2 = await import('../worker/dealerStock');
+  const card = (ad: string, path: string, mm: string, variant: string, price: string, year: string, km: string, fuel: string, label = '', el = false) => `<div class="col-sm-6 col-md-6 col-lg-4">
+    <div class="bdt">
+        <div class="vehicleCard animate__animated animate__fadeIn animate__slow">
+            <a href="https://bdt.test/brugte-biler/${path}/${ad}/">
+                <span class="vehicleThumb"><img decoding="async" src="https://imageapisecure.autoit.dk/ImageService.svc/GetVehicleImageFromImageId/${ad}/540" alt="${mm} ${variant}"/>
+                ${label ? `<span class="labelContainer"><p><span class="vehicleLabel ${label}">${label}</span></p></span>` : ''}</span>
+                <span class="vehicleDescription"><span class="vehicleTitle"><span class="make-model">${mm}</span>
+                        <span class="variant">${variant}</span></span>
+<span class="vehiclePriceArea">
+    <span class='primary-price'><span class="price bdt_color primary-price-card">${price} kr.</span><span class="priceLabel primary-price-label-card">Kontantpris</span></span></span>
+                    <span class="row vehicleParameters">
+                        <span class="col-4"><span class="vehicleParamValue${el ? ' electricIcon' : ''}">${year}</span><span class="vehicleParamLabel">Årgang</span></span>
+                        <span class="col-4"><span class="vehicleParamValue${el ? ' electricIcon' : ''}">${km}</span><span class="vehicleParamLabel">KM</span></span>
+                        <span class="col-4"><span class="vehicleParamValue${el ? ' electricIcon' : ''}">${fuel}</span><span class="vehicleParamLabel">Drivmiddel</span></span></span></span>
+            </a>
+        </div>
+    </div>
+</div>`;
+  const u = 'https://bdt.test/brugte-biler/';
+  pages[u] = `<script>var ajax_config = {"restUrl":"https:\/\/bdt.test\/wp-json\/"};</script><script id="bdt_script-js" src="https://bdt.test/wp-content/plugins/autoit-dealer-tools/v3/scripts/vehiclesearchmultiselect.min.js"></script>
+    <div id="vehicle-row">${card('AD5303586', 'suzuki/swift-12-advance-cvt-82hk-5d-aut', 'Suzuki Swift', '1,2 Advance CVT 82HK 5d Aut.', '194.900', '2026', '0', 'Benzin', 'Fabriksny')}
+    ${card('AD5100001', 'vw/id3-pro', 'VW ID.3', 'Pro 58 kWh 204HK 5d', '239.900', '2023', '86.000', 'El', 'Solgt', true)}</div>
+    <div class="paging"><button class="paging-button et_pb_button bdt_bgcolor" id="paging-button" data-current-page="1" data-amount-of-pages="2" data-end="24" data-limit="24">Indlæs flere...</button></div>`;
+  pages['https://bdt.test/wp-json/autoit-dealer-tools/v1/vehiclesearch/search_paging action=vehicle_search_paging&currentPage=1&start=24&limit=24'] = JSON.stringify(card('AD4900002', 'suzuki/vitara-14-hybrid', 'Suzuki Vitara', '1,4 Hybrid Active 129HK 5d', '219.900', '2022', '41.000', 'Benzin'));
+  ok(dsb2.detectDealerProvider(pages[u]) === 'bdtcards', 'Biltorvet : cartes « vehicleCard » + extension « autoit-dealer-tools » reconnues (bdtcards)');
+  const r = await dsb2.fetchDealerStock(u);
+  const sw = r.vehicles.find((v) => v.external_id === 'AD5303586'), id3 = r.vehicles.find((v) => v.external_id === 'AD5100001'), vit = r.vehicles.find((v) => v.external_id === 'AD4900002');
+  ok(r.vehicles.length === 3 && r.pages === 2 && sw?.price === 194900 && sw?.currency === 'DKK' && sw?.km === 0 && sw?.year === 2026 && sw?.gearbox === 'Automatique' && sw?.body === 'neuve'
+    && id3?.status === 'sold' && id3?.km === 86000 && id3?.fuel === 'El' && vit?.model === 'Vitara' && vit?.km === 41000 && vit?.gearbox === null,
+    'Biltorvet : prix en couronnes, km, année, énergie (« electricIcon » compris), « Aut. » = automatique, « Fabriksny » = neuve, « Solgt » = vendue, page 2 par search_paging (POST)', r.vehicles.map((v) => [v.external_id, v.km, v.gearbox, v.status]));
+}
+
+console.log('\n=== NORVÈGE (30/11) : RSA BIL (rsausedcar), API « /api/usedcar » FILTRÉE PAR AGENCE, COMPTEUR EN KM (PAS EN MIL) ===\n');
+{
+  const dsn2 = await import('../worker/dealerStock');
+  const u = 'https://rsa.test/brukte-biler?branch=RSA+BIL+Oslo';
+  pages[u] = '<!DOCTYPE html><html lang="no" data-nav="legacy-rsabil" class="font-lexend"><body><main id="main"><div class="styles-module-scss-module__lmYwhG__usedcar"></div></main></body></html>';
+  const doc = (id: string, title: string, mf: string, model: string, year: number, price: number, mil: number, km: number, fuel: string, box: string, reg: string, vat = false) => ({
+    _id: id, title, manufacturer: mf, modelSeries: model, modelYear: year, price, oldPrice: 0, mileage: mil, odometerReading: { unit: 'Kilometer', value: km },
+    fuelType: fuel, gearboxType: box, registrationNumber: reg, status: 'Published', itemPublished: '2025-12-19T09:55:58.6934696Z', deductibleVat: vat,
+    position: { city: 'Oslo' }, branches: [{ name: 'RSA BIL Oslo' }], featuredImage: { files: [{ formats: [{ format: '770x514', url: `https://cdn.wayke.test/${id}.jpg` }] }] } });
+  pages['https://rsa.test/api/usedcar?sort=0&offset=0&hits=24&branch=RSA+BIL+Oslo'] = JSON.stringify({ documentList: { numberOfHits: 2, documents: [
+    doc('0b3c0a0a', 'Suzuki Vitara HEV AllGrip', 'Suzuki', 'Vitara', 2023, 299000, 9031, 90316, 'Elhybrid', 'Automat', 'DS20143'),
+    doc('7ab12263', 'Maxus eDeliver 3', 'Maxus', 'eDeliver 3', 2022, 189000, 4100, 41000, 'Elektrisitet', 'Manuell', 'EL12345', true)] } });
+  ok(dsn2.detectDealerProvider(pages[u]) === 'rsausedcar', 'RSA BIL : appli « legacy-rsabil » à page « usedcar » reconnue (rsausedcar)');
+  const r = await dsn2.fetchDealerStock(u);
+  const vit = r.vehicles.find((v) => v.external_id === '0b3c0a0a'), max = r.vehicles.find((v) => v.external_id === '7ab12263');
+  ok(r.vehicles.length === 2 && r.declared === 2 && vit?.km === 90316 && vit?.price === 299000 && vit?.currency === 'NOK' && vit?.year === 2023 && vit?.gearbox === 'Automatique'
+    && vit?.plate === 'DS20143' && vit?.url === 'https://rsa.test/brukte-biler/0b3c0a0a' && vit?.location === 'Oslo' && vit?.listed_at === '2025-12-19T09:55:58.693Z'
+    && max?.gearbox === 'Manuelle' && max?.title === 'Maxus eDeliver 3 · TVA récupérable',
+    'RSA BIL : agence reprise de l\'adresse, km du compteur (90 316, pas 9 031 mil), prix en couronnes, boîte, plaque, mise en ligne, TVA récupérable', r.vehicles.map((v) => [v.external_id, v.km, v.gearbox]));
+}
+
+console.log('\n=== FINLANDE (30/11) : AUTO BASSADONE (initialdatafi), « window.__INITIAL_DATA__ », UNE FICHE PAR VILLE (?sijainti=) ===\n');
+{
+  const dsf = await import('../worker/dealerStock');
+  const prod = (id: string, make: string, serie: string, model: string, url: string, price: number, km: number, year: number, fuel: string, box: string, loc: string) => ({
+    Id: id, Price: price, Make: make, ModelSerie: serie, Model: model, Slug: `${make}-${serie}`.toLowerCase(), ModelUrl: url, Kilometrage: km, ModelYear: year,
+    DrivingForce: fuel, Transmission: box, Location: loc, BodyType: 'Maastoauto', CoverImage: `v1/usedcars/${id}_0.jpg`, ProductParameters: { FirstRegistrationDate: `${year}-03-29T00:00:00` } });
+  const data = { found: true, isProductPage: false, products: [
+    prod('BVM-247', 'Kia', 'Sportage', '1,6 ISG Urban Active EcoDynamics / LOHKO+SISÄ / KOUKKU /', '16-isg-urban-active-bvm-247', 17729, 125000, 2019, 'Bensiini', 'Manuaali', 'Tampere'),
+    prod('XYZ-12', 'Suzuki', 'Vitara', '1,4 Hybrid 4WD GL+', '14-hybrid-4wd-xyz-12', 24900, 30000, 2023, 'Hybridi', 'Automaatti', 'Vantaa')] };
+  const html = `<html><head><script>window.__INITIAL_DATA__ = ${JSON.stringify(data)};</script></head><body><div id="app"></div></body></html>`;
+  pages['https://ab.test/vaihtoautot?sijainti=Vantaa'] = html;
+  ok(dsf.detectDealerProvider(html) === 'initialdatafi', 'Auto Bassadone : « window.__INITIAL_DATA__ » à « products » reconnu (initialdatafi)');
+  const r = await dsf.fetchDealerStock('https://ab.test/vaihtoautot?sijainti=Vantaa');
+  const v = r.vehicles[0];
+  ok(r.vehicles.length === 1 && v?.external_id === 'XYZ-12' && v?.plate === 'XYZ-12' && v?.title === 'Suzuki Vitara 1,4 Hybrid 4WD GL+' && v?.price === 24900 && v?.km === 30000
+    && v?.year === 2023 && v?.gearbox === 'Automatique' && v?.fuel === 'Hybridi' && v?.location === 'Vantaa' && v?.url === 'https://ab.test/vaihtoautot/14-hybrid-4wd-xyz-12'
+    && dsf.parseInitialDataFi(html, 'https://ab.test/vaihtoautot')[0]?.gearbox === 'Manuelle',
+    'Auto Bassadone : seules les voitures de la ville de la fiche (Vantaa), immatriculation, prix, km, année, boîte (Automaatti / Manuaali), énergie', r.vehicles);
+}
+
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);
