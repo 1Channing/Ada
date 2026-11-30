@@ -103,6 +103,8 @@ export interface ClaudeCall {
   taskId?: string | null;
   /** Repli serveur sur un autre modèle si celui-ci décline (Opus 5.5). */
   fallbacks?: boolean;
+  /** Pièces jointes au message (30/11, factures d'achat) : un PDF ou une image en base64, placés avant le texte. */
+  blocks?: Anthropic.Messages.ContentBlockParam[];
 }
 export interface ClaudeResult<T> {
   data: T | null; text: string; costUsd: number; stopReason: string | null; webSearches: number;
@@ -150,7 +152,7 @@ export async function callClaude<T>(c: ClaudeCall): Promise<ClaudeResult<T>> {
   const spent = await spentToday(c.agent);
   if (spent >= c.budgetUsd) throw new BudgetReached(`plafond du jour atteint (${spent.toFixed(2)} $ sur ${c.budgetUsd} $)`);
 
-  const messages: Anthropic.Messages.MessageParam[] = [{ role: 'user', content: c.user }];
+  const messages: Anthropic.Messages.MessageParam[] = [{ role: 'user', content: c.blocks?.length ? [...c.blocks, { type: 'text', text: c.user }] : c.user }];
   let usage: UsageLike = {};
   let final: { content: Block[]; stop_reason: string | null } | null = null;
   const seen = new Set<string>();

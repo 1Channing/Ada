@@ -3,6 +3,7 @@ import { Upload, Loader2, Trash2, RefreshCw, AlertTriangle, Link2, Download } fr
 import { BANK_CATEGORIES, CATEGORY_LABEL, NON_EXPENSE, OVERHEAD, VEHICLE_COSTS, CONTRACTORS, FLOW_CATS, ACCOUNT_LABEL, expectedCash, isStarDeal, isImportDeal, type BankCategory, type BankAccount } from '../lib/bankStatements';
 import { loadOpening, type TreasuryOpening } from '../services/vat';
 import { TreasuryVat } from './TreasuryVat';
+import { TreasuryPurchases } from './TreasuryPurchases';
 import {
   listStatements, listLines, deleteStatement, setLineCategory, repairLines, lineParts, requestSheetRefresh, setLineMatch, loadDeals, uploadStatement, rematchAll, dealMonth, statementDownloadUrl,
   type BankStatementRow, type BankLineRow, type DealLite, type UploadResult,
@@ -16,7 +17,7 @@ import {
  */
 const eur = (n: number | null | undefined, dec = 0) => (n == null ? '—' : `${n.toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec })} €`);
 const monthLabel = (m: string) => { const [ym, part] = m.split('~'); const [y, mo] = ym.split('-'); return new Intl.DateTimeFormat('fr-FR', { month: 'short', year: '2-digit' }).format(new Date(Number(y), Number(mo) - 1, 1)) + (part ? ` (${part.replace('-', '→')})` : ''); };
-type View = 'releves' | 'pont' | 'frais' | 'vehicules' | 'lignes' | 'tva';
+type View = 'releves' | 'pont' | 'frais' | 'vehicules' | 'lignes' | 'tva' | 'achats';
 
 export function Treasury() {
   const [statements, setStatements] = useState<BankStatementRow[]>([]);
@@ -353,7 +354,7 @@ export function Treasury() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {tabBtn('releves', `Relevés (${statements.length})`)}{tabBtn('pont', 'Pont de trésorerie')}{tabBtn('frais', 'Frais mensuels')}{tabBtn('vehicules', 'Véhicules : payé vs tableau')}{tabBtn('tva', 'TVA & point de départ')}{tabBtn('lignes', `Lignes (${scoped.length})`)}
+        {tabBtn('releves', `Relevés (${statements.length})`)}{tabBtn('pont', 'Pont de trésorerie')}{tabBtn('frais', 'Frais mensuels')}{tabBtn('vehicules', 'Véhicules : payé vs tableau')}{tabBtn('tva', 'TVA & point de départ')}{tabBtn('achats', 'Achats (factures)')}{tabBtn('lignes', `Lignes (${scoped.length})`)}
         <span className="mx-2 text-slate-300">|</span>
         <select value={account} onChange={(e) => setAccount(e.target.value as typeof account)} className="px-2 py-1.5 rounded-lg border border-slate-300 text-sm bg-white">
           <option value="all">Tous les comptes</option>
@@ -417,6 +418,7 @@ export function Treasury() {
         </div>
       )}
       {view === 'tva' && <TreasuryVat lines={lines} deals={deals} statements={statements} />}
+      {view === 'achats' && <TreasuryPurchases lines={lines} deals={deals} />}
       {view === 'pont' && (() => {
         const tot = (f: (r: (typeof bridge)[number]) => number) => bridge.reduce((s, r) => s + f(r), 0);
         // DU RÉSULTAT À LA TRÉSORERIE (04/10, Channing : « ce chiffre représente notre trésorerie actuelle… y'a un truc

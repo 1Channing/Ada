@@ -24,6 +24,7 @@ import { startMailer } from './mailer';
 import { startReminderMailer } from './reminderMailer';
 import { startSiteLeads } from './siteLeads';
 import { startFyc } from './fyc';
+import { startPurchaseInvoices } from './purchaseInvoices';
 import { registerAgentRoutes, startAgents } from './agents';
 import { aiStatus } from './agents/claude';
 import { runDealerStock, failStaleStockRuns } from './dealerStock';
@@ -737,6 +738,8 @@ app.listen(PORT, "0.0.0.0", () => {
     // Demandes du site mc-export.com : un rappel dans la cloche pour chacune — 25/10.
     startSiteLeads();
     startFyc();
+    // Factures d'achat (30/11) : lecture par l'IA des pièces déposées dans Trésorerie → Achats, transmission à Inqom.
+    startPurchaseInvoices();
     // Boîtes d'Ada et Dana (16/10) : envois validés et synchro Gmail.
     startAgents();
     // Preuve de marché modèle × carburant : première moisson dès que la
