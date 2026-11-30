@@ -33,8 +33,8 @@ import { powerFromText } from '../src/lib/powerText';
 import { pageAll } from '../src/lib/pageAll';
 import { fuelFamily, gearboxFamily } from '../src/lib/vehicleFamilies';
 
-export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms' | 'avaggw' | 'pxcamm' | 'redsuzuki' | 'infomotori' | 'vcardauto' | 'kaiscars' | 'bdtcards' | 'rsausedcar' | 'initialdatafi' | 'bytbilap';
-const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms', 'avaggw', 'pxcamm', 'redsuzuki', 'infomotori', 'vcardauto', 'kaiscars', 'bdtcards', 'rsausedcar', 'initialdatafi', 'bytbilap'];
+export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms' | 'avaggw' | 'pxcamm' | 'redsuzuki' | 'infomotori' | 'vcardauto' | 'kaiscars' | 'bdtcards' | 'rsausedcar' | 'initialdatafi' | 'bytbilap' | 'suzukide';
+const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms', 'avaggw', 'pxcamm', 'redsuzuki', 'infomotori', 'vcardauto', 'kaiscars', 'bdtcards', 'rsausedcar', 'initialdatafi', 'bytbilap', 'suzukide'];
 
 /**
  * BOÎTE À APPRENDRE (01/10, demande Channing) : une vitrine inconnue n'est
@@ -427,6 +427,8 @@ export function detectDealerProvider(html: string): DealerProvider | null {
   if (/window\.__INITIAL_DATA__\s*=\s*\{/.test(html) && /"products":\[\{"Id":"/.test(html) && /"Kilometrage":/.test(html)) return 'initialdatafi';
   // bytbilap (Bytbil Accesspaket, SE, 30/11) : extension WordPress « triggerfish-bytbil-accesspaket », API dans « "apiUrl" ».
   if (/triggerfish-bytbil-accesspaket/.test(html) && /"apiUrl":"https?:[^"]+accesspackage\/v1"/.test(html)) return 'bytbilap';
+  // suzukide (Suzuki Allemagne, 30/11) : portail de concession « haendler.suzuki.de » (appli Vue, voitures par l'API du domaine).
+  if (/SuzukiPROBold\.woff/.test(html) && /haendler\.suzuki\.de/.test(html) && /<div id="app"/.test(html)) return 'suzukide';
   // allwheels (Houman, BE, 27/11) : extension WordPress « All Wheels », cartes « aw-vehicle » rendues dans la page.
   if (/<div class="aw-vehicle">/.test(html) && /class="aw-vehicle-meta"/.test(html)) return 'allwheels';
   // suzukinl (concessions Suzuki NL, 27/11) : page « occasions » d'une concession sur suzuki.nl (composant « Occasion », API publique).
@@ -5393,6 +5395,68 @@ async function scrapeBytbilAp(url: string, firstHtml: string): Promise<DealerSto
   const vehicles = cars.map(bytbilVehicle).filter((v): v is DealerVehicle => !!v);
   return { provider: 'bytbilap', total: vehicles.length, declared: cars.length, vehicles, pages: 1, warnings };
 }
+// ── suzukide (Allemagne, 30/11 : « Fahrzeugbörse » officielle des concessions Suzuki — haendler.suzuki.de, 457 portails dont
+//    284 avec du stock) : la page « /<concession>/beratung-und-kauf/fahrzeugboerse » est une appli Vue sans voiture dans le HTML ;
+//    elle lit l'API publique du même domaine, sans clé ni jeton (robots.txt : tout autorisé) :
+//    1) GET /cms/api/delivery/de/GLOBAL/page?url=<adresse de la page> → body.portal.id ;
+//    2) GET /cms/api/delivery/car-dealer-info?id=<portal.id> → id (n° de concession Suzuki, 6 chiffres) ;
+//    3) POST /cms/api/delivery/vehicle-data {"currentPage":N,"merchantId":"<n°>","makeId":{"selected":["all"]}} → { items (12 par page ; tableau, ou objet
+//       indexé à partir de la page 2), filter.results }.
+//    Voiture : listingId, offerType (USED, DEMO, PRE_REGISTERED, ANNUAL_REGISTRATION, NEW), make, model, modelVersion, mileage,
+//    firstRegistrationDate, primaryFuelTypeId.name, transmission (Manuell / Automatik), power (kW), prices[0].price (TTC,
+//    taxDeductible = TVA récupérable). Fiche : <page>?hId=<listingId>, comme le site. Serveur lent (~2 s par appel).
+interface SuzukiDeCar {
+  listingId?: number | string; offerType?: string; make?: string; model?: string; modelVersion?: string; mileage?: number; firstRegistrationDate?: string;
+  fuelCategory?: string; primaryFuelTypeId?: { name?: string }; transmission?: string; power?: number; image?: string; priceOnRequest?: boolean;
+  prices?: Array<{ price?: string | number; currency?: string; taxDeductible?: boolean }>;
+}
+export function suzukiDeVehicle(c: SuzukiDeCar, page: string): DealerVehicle | null {
+  if (c.listingId == null) return null;
+  const id = String(c.listingId);
+  const pr = c.prices?.[0];
+  const price = c.priceOnRequest ? null : priceOrNull(pr?.price != null ? Math.round(Number(pr.price)) : null);
+  const offer = String(c.offerType ?? '').toUpperCase();
+  const tag = offer === 'DEMO' ? ' · démonstration' : offer === 'PRE_REGISTERED' ? ' · immatriculation 0 km' : '';
+  const title = [c.make, c.model, c.modelVersion].filter(Boolean).join(' ').trim();
+  return {
+    external_id: id, url: `${page}?hId=${id}`, title: `${title}${tag}${pr?.taxDeductible ? ' · TVA récupérable' : ''}`, brand: c.make ?? null, model: c.model ?? null,
+    price, currency: pr?.currency ?? 'EUR', km: num(c.mileage), year: yearOf(c.firstRegistrationDate), fuel: c.primaryFuelTypeId?.name ?? c.fuelCategory ?? null,
+    gearbox: gearboxOf(c.transmission ?? null) ?? gearboxOfVersion(c.modelVersion), plate: null, vin: null, body: offer === 'NEW' ? 'neuve' : null,
+    image: c.image ?? null, listed_at: null, status: price == null ? 'price_on_request' : null, power_ch: c.power ? Math.round(c.power * 1.36) : powerFromText(c.modelVersion),
+  };
+}
+async function scrapeSuzukiDe(url: string): Promise<DealerStockResult> {
+  const u = new URL(url);
+  const page = `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
+  const warnings: string[] = [];
+  const getJson = async (path: string, init?: RequestInit) => {
+    await sleep(PAGE_DELAY_MS);
+    const r = await getTextPatient(`${u.origin}${path}`, { ...init, headers: { accept: 'application/json', ...(init?.headers as Record<string, string> | undefined) } });
+    if (r.status !== 200) throw new Error(`HTTP ${r.status} sur ${path.split('?')[0]}`);
+    return JSON.parse(r.text);
+  };
+  const pageJson = await getJson(`/cms/api/delivery/de/GLOBAL/page?url=${encodeURIComponent(page)}`);
+  const portalId = pageJson?.body?.portal?.id;
+  if (portalId == null) throw new Error('portail de la concession introuvable (page inconnue de haendler.suzuki.de)');
+  const info = await getJson(`/cms/api/delivery/car-dealer-info?id=${encodeURIComponent(String(portalId))}`);
+  const merchantId = info?.id;
+  if (!merchantId) throw new Error(`n° de concession introuvable pour le portail ${portalId}`);
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  let declared: number | null = null, pages = 0;
+  for (let n = 1; n <= 60; n++) {
+    // « makeId: all » : toutes les marques de la concession, pas seulement Suzuki (enquête du 30/11 : 15 → 69 voitures chez 033342).
+    const j = await getJson('/cms/api/delivery/vehicle-data', { method: 'POST', body: JSON.stringify({ currentPage: n, merchantId: String(merchantId), makeId: { selected: ['all'] } }), headers: { 'content-type': 'application/json' } });
+    declared = num(j?.filter?.results) ?? declared;
+    const items: SuzukiDeCar[] = Array.isArray(j?.items) ? j.items : j?.items && typeof j.items === 'object' ? Object.values(j.items) : [];
+    pages = n;
+    let added = 0;
+    for (const c of items) { const v = suzukiDeVehicle(c, page); if (v && !seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); added++; } }
+    if (added === 0 || (declared != null && out.length >= declared)) break;
+  }
+  if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
+  return { provider: 'suzukide', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
+}
 // ── suzukinl (concessions Suzuki des Pays-Bas, 27/11) : la page « occasions » d'une concession sur suzuki.nl
 //    (« /auto/dealers/<n°>/<nom>/occasions/ ») porte un composant « Occasion » avec l'adresse de l'API publique de Suzuki
 //    (data-prop-occasion-api-url, POST JSON sans clé ni jeton) et le n° de la concession (data-prop-dealer). Corps :
@@ -9439,6 +9503,7 @@ export async function fetchDealerStock(url: string, onProgress?: StockProgress):
   if (provider === 'rsausedcar') return scrapeRsaUsedCar(url);
   if (provider === 'initialdatafi') return scrapeInitialDataFi(url, first.text);
   if (provider === 'bytbilap') return scrapeBytbilAp(url, first.text);
+  if (provider === 'suzukide') return scrapeSuzukiDe(url);
   if (provider === 'nextcars') return scrapeNextCars(url, first.text);
   if (provider === 'eveho') return scrapeEveho(url, first.text);
   if (provider === 'autopalace') return scrapeAutopalace(url, first.text);

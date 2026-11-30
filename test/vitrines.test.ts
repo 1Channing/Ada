@@ -1720,5 +1720,28 @@ console.log('\n=== SUÈDE (30/11) : BYTBIL « ACCESSPAKET » (bytbilap), TOUT LE
   ok(b2.vehicles.length === 0 && b2.warnings.some((w) => /robots\.txt interdit tout/.test(w)), 'Bytbil : API hébergée chez bytbilcms.com non lue (robots.txt interdit tout)', b2.warnings);
 }
 
+console.log('\n=== ALLEMAGNE (30/11) : FAHRZEUGBÖRSE OFFICIELLE SUZUKI (suzukide), PORTAIL → N° DE CONCESSION → VOITURES PAR 12 ===\n');
+{
+  const dsd = await import('../worker/dealerStock');
+  const page = 'https://hws.test/schmider/beratung-und-kauf/fahrzeugboerse';
+  pages[page] = '<!doctype html><html lang="de"><head><link rel="preload" href="/fonts/SuzukiPROBold.woff" as="font" type="font/woff" crossorigin/><link rel="canonical" href="https://haendler.suzuki.de/schmider/"/></head><body><div id="app"></div></body></html>';
+  pages[`https://hws.test/cms/api/delivery/de/GLOBAL/page?url=${encodeURIComponent(page)}`] = JSON.stringify({ success: true, body: { portal: { id: 93, basic: { title: 'Autohaus Schmider' } } } });
+  pages['https://hws.test/cms/api/delivery/car-dealer-info?id=93'] = JSON.stringify({ id: '037622', name: 'Autohaus Schmider', city: 'Ettlingen' });
+  const car = (id: number, offer: string, model: string, version: string, km: number, reg: string | null, fuel: string, box: string, kw: number, price: string, tax = false) => ({
+    listingId: id, offerType: offer, make: 'Suzuki', model, modelVersion: version, mileage: km, firstRegistrationDate: reg, primaryFuelTypeId: { name: fuel }, transmission: box, power: kw,
+    prices: [{ currency: 'EUR', price, taxDeductible: tax, type: 'PUBLIC' }], image: `https://cdn.webmobil24.test/images/${id}/640x480/1.jpg` });
+  pages['https://hws.test/cms/api/delivery/vehicle-data {"currentPage":1,"merchantId":"037622","makeId":{"selected":["all"]}}'] = JSON.stringify({ items: [
+    car(138992319, 'USED', 'Vitara', '1.4 Hybrid Comfort+ /Pano/Navi/LED', 34695, '2025-09-01', 'Super', 'Manuell', 95, '23490.0'),
+    car(157367995, 'DEMO', 'Swift', '1.2 Dualjet Hybrid 61 kW Comfort', 5000, '2026-03-26', 'Super', 'Automatik', 61, '19600.0', true)], filter: { results: 3, itemsPerPage: 12 } });
+  pages['https://hws.test/cms/api/delivery/vehicle-data {"currentPage":2,"merchantId":"037622","makeId":{"selected":["all"]}}'] = JSON.stringify({ items: { 12: car(160000001, 'PRE_REGISTERED', 'Ignis', '1.2 Hybrid Comfort', 10, null, 'Super', 'Manuell', 61, '17990.0') }, filter: { results: 3 } });
+  ok(dsd.detectDealerProvider(pages[page]) === 'suzukide', 'Suzuki Allemagne : page Vue du portail « haendler.suzuki.de » reconnue (suzukide)');
+  const r = await dsd.fetchDealerStock(page);
+  const vit = r.vehicles.find((v) => v.external_id === '138992319'), sw = r.vehicles.find((v) => v.external_id === '157367995'), ig = r.vehicles.find((v) => v.external_id === '160000001');
+  ok(r.vehicles.length === 3 && r.declared === 3 && r.pages === 2 && vit?.price === 23490 && vit?.km === 34695 && vit?.year === 2025 && vit?.gearbox === 'Manuelle' && vit?.power_ch === 129
+    && vit?.url === `${page}?hId=138992319` && vit?.title === 'Suzuki Vitara 1.4 Hybrid Comfort+ /Pano/Navi/LED' && sw?.gearbox === 'Automatique'
+    && sw?.title === 'Suzuki Swift 1.2 Dualjet Hybrid 61 kW Comfort · démonstration · TVA récupérable' && ig?.year === null && /immatriculation 0 km/.test(ig?.title ?? ''),
+    'Suzuki Allemagne : n° de concession par l\'API du portail, voitures par 12 (page 2 en objet indexé), prix TTC, km, 1re immat., boîte, kW → ch, démo, 0 km, TVA récupérable, fiche « ?hId= »', r.vehicles.map((v) => [v.external_id, v.title]));
+}
+
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);
