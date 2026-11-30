@@ -421,3 +421,43 @@ Sans acheteur certifié, donc sans fiche :
 Bloqués (403 Akamai, non contournés) : les sites Stellantis &You de tous les pays, spoticar, les localisateurs peugeot, citroen et opel.
 
 Recherches web : 124 en tout, cinq enquêtes et vérifications comprises.
+
+**Suzuki Europe, le 30/11** (Channing : « check aussi les concessions suzuki avec acheteur certifiés dans toute l'Europe. Ajoute les vitrines de toutes les concessions suzuki que tu trouves au passage ! »).
+
+Méthode :
+- Six enquêtes : France, Luxembourg et Monaco ; Allemagne, Autriche et Suisse ; Italie, Espagne et Portugal ; pays nordiques ; Pologne, Tchéquie, Slovaquie et Hongrie ; Slovénie, Croatie, Roumanie et Baltes. Pays-Bas et Belgique : faits le 27/11.
+- Recensement par les localisateurs ou listes officielles publiques : 2 013 points. Jamais une liste à clé ou à jeton (auto.suzuki.de, localisateurs de Hongrie, Tchéquie, Slovaquie, Croatie, Slovénie, Roumanie ; Algolia de suzuki.ch).
+- Écartés : ateliers seuls sans stock (230), sous-agents sans vitrine ni acheteur (107), doublons (20). Points déjà couverts par une fiche (même ville, téléphone ou site) : complétés, pas recréés. Contrôle téléphone, site, nom et clé de vitrine sur toute la Carte avant l'ajout.
+- Résultat : **1 621 fiches ajoutées** dans 23 pays, notes courtes (la Carte charge toutes les fiches). **599 vitrines relevées** : les 14 prospects lisibles chaque nuit, les 585 autres une fois par semaine, réparties sur les sept nuits. 1 022 fiches en « off » : vitrine non reconnue, interdite (robots.txt, clé) ou absente — l'adresse et la raison sont dans la fiche.
+
+| Lecteur (commit) | Vitrine | Fiches |
+|---|---|---:|
+| suzukide (29eee07) | Fahrzeugbörse officielle des concessions allemandes, haendler.suzuki.de, API publique du site, toutes marques | 368 |
+| webspark (existant) | dont les 38 mini-sites officiels concessionari-suzuki.it | 92 |
+| redsuzuki (3c6d273) | mini-sites officiels Suzuki Espagne « <concession>.redsuzuki.es », pages vides comprises | 35 |
+| bdtcards (3c6d273) | Biltorvet Web (extension autoit-dealer-tools), Danemark | 20 |
+| datamotive, avaggw, stocklisting, carlution, autoit… (existants) | sites de groupes FR, AT, DE, LU, DK | 49 |
+| rsausedcar (3c6d273) | RSA BIL, Norvège, une fiche par agence (« ?branch= »), km du compteur et non mil | 11 |
+| bytbilap (dac67c9) | Bytbil « Accesspaket », Suède, km = mil × 10 ; une API hébergée chez bytbilcms.com n'est pas lue (robots.txt) | 9 |
+| initialdatafi, kaiscars, infomotori, vcardauto (3c6d273) | Auto Bassadone (FI), Topauto (EE), Gruppo Farina, Pieffe (IT) | 15 |
+
+Prospects (acheteur VO certifié par une page officielle à jour, relue le 30/11) :
+- **France** : Suzuki Tours (Christophe Lignelet, responsable VO) ; Suzuki Bernier Les Ulis (Frédéric Souday, responsable VO).
+- **Danemark** : Match Biler (Andy Khoshaba, « Brugtvognsansvarlig » ; Tobias Jacobsen, « Indkøber ») ; Karvil Odense (Mohamad Kreidly, « Indkøbschef ») ; Henrik Christensen (Peder Mikkelsen, « Bilrådgiver /indkøb/salg »).
+- **Suède** : Aros Auto Västerås (Joacim Bruksdotter, acheteur et responsable VO) ; Bilkompaniet Luleå et Piteå (Toni Rindelöv, « Inköpschef ») ; Autoval Sundsvall (Mats Lundin, « Ansvarig begagnat/Inköp »).
+- **Norvège** : RSA BIL Oslo, Kristiansand, Arendal, Ski, Romerike, Fredrikstad (responsables VO de chaque agence) ; Høylandet Auto Namsos ; Oddvar Bjelde Bergen ; Flygt Bil.
+- **Finlande** : Timosen Auto (Sami Timonen, achats de voitures). **Tchéquie** : UH CAR Hodonín et Staré Město (« Výkup vozů ») ; Auto KP Plus Liberec. **Hongrie** : Szabó Suzuki Kazincbarcika et Miskolc (Kazai András, responsable du site VO).
+- **Allemagne** : FSN Autozentrum Sachs Roggentin (Sven Tunnemann, responsable VO Suzuki et Mazda). **Autriche** : LEGAT Straßwalchen (Florian Rahstorfer, achat et vente VN / VO) ; Eisner Villach, Spittal et Wolfsberg (Patrick Ofner, « Gebrauchtwagen Ankäufer »).
+
+Vitrines non lues, raison :
+- **Interdites** : portail officiel français concession.suzuki.fr/<localité>/occasions (robots.txt interdit « /*/occasions », l'API demande une clé) ; portail suzuki.sk (robots.txt exclut ClaudeBot) ; API Bytbil hébergées chez bytbilcms.com (robots.txt interdit tout) ; listes Algolia à clé (suzuki.ch, Emil Frey Suisse, Tressol-Chabrier, Barre) ; R Motion (suite de la liste par un nonce).
+- **Bloquées** : avto.net (403), hasznaltauto.hu (Cloudflare), Maurin (403), Guyot et Colbeaux (429).
+- **Lecteurs à écrire** (BACKLOG) : portail suzuki.ch (plan de site + fiche JSON publique : 106 concessions, 341 VO), CarAds (12 DK), plateforme des concessions hongroises « /hasznaltautok » (47 sites), API « ojetevozy » de suzuki.cz, portail suzuki.pl, sites français Legrand, Polmar, GCA, Carpole, Saint-Clair.
+
+Fiche existante complétée : **Autohaus Peter Nordhausen** — sa vitrine devient la Fahrzeugbörse Suzuki du site (toutes marques), relevée chaque nuit ; l'ancienne adresse, la page d'accueil jamais lue, est gardée dans la note.
+
+**Peugeot / Citroën / Opel France, 2e passe, le 30/11** (Channing : « tu as trouvé qu'un seul groupe Peugeot en France avec acheteur VO certifié, cela me paraît faible »).
+- 42 groupes du Top 100 du Journal de l'Automobile et 50 pages « Notre équipe » de concessions examinés, 60 recherches web. Les normes ne changent pas.
+- **Ajoutées en prospect** : Amplitude Troyes (Fabien Lonchampt, directeur des activités VO du groupe : Journal de l'Automobile du 26/08/2026 et profil LinkedIn) — stocklisting, tout le stock du groupe ; SAC Auto Cambrai, Peugeot / Citroën / Fiat (Thomas Laurent, « Responsable VO », pages officielles) — datamotive ; Turini Automobiles Nîmes, Fiat / Jeep / Alfa Romeo (Sébastien Pascal, « Responsable VO », page officielle) — datamotive.
+- **Complétées** : Sipa Automobiles (David Rairolle, directeur métier VN / VO) ; Emil Frey / Autosphère (Paul Martinez, responsable VO du réseau depuis octobre 2026 — côté vente : son ancien poste d'acheteur national n'a pas de successeur connu).
+- Partis : Olivier Vicaire (retourné chez VGRF), Anthony Touffet (Gemy). Toujours probables : Aurousseau, Vasconcelos, Ben-Attia, Roulleau, et 14 nouveaux (dont Manissol, Perrin, Fumanal, Borget, Elissalde).
