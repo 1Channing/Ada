@@ -1432,5 +1432,31 @@ console.log('\n=== SLOVAQUIE (30/11) : FINAL-CD (ponukacms), PAGES « ?s=N », T
     'FINAL-CD : prix TTC, km, année, puissance en PS, énergie, « Automat » = automatique, TVA récupérable dans le titre, boîte manuelle non écrite laissée vide, page « ?s=2 » lue', [ds7, kq?.gearbox, p3?.km, f.pages]);
 }
 
+console.log('\n=== ALLEMAGNE / AUTRICHE (30/11) : BOURSE VO DES SITES AVAG (avaggw), 60 PAR PAGE, FILTRE DE SITE GARDÉ ===\n');
+{
+  const dsa = await import('../worker/dealerStock');
+  const box = (id: string, slug: string, title: string, state: string, km: string, ez: string, kw: string, fuel: string, box: string, price: string, q = '') => `<div class="col-lg-3 col-md-6 col-sm-12 col-xs-12 vehicle-box">
+      <a name="v${id}" id="v${id}"></a><article><header class="hidden-sm hidden-xs"><div class="hidden-print"><a href="gebrauchtwagen/fahrzeugangebote/fahrzeug/${slug}-${id}.html${q}"><div class="boxed-image"><img src="uploads/tx_useravaggwboerse/gw113/${id}_1.jpg" class="img-responsive" alt="${title}" /></div></a></div></header>
+      <div class="article-content"><div class="h4 gwsearchresult-headline"><a href="gebrauchtwagen/fahrzeugangebote/fahrzeug/${slug}-${id}.html${q}">${title.slice(0, 30)} <br /></a></div>
+      <div class="gwsearchresult-price"><span class="gwsearchresult-price-label">Unser Hauspreis</span><div><span class="gwsearchresult-price-price">${price}</span><span class="gwsearchresult-price-currency">&#8364;</span></div></div>
+      <ul class="vehicle-info"><li><strong>${state}</strong></li><li>${km}</li><li>${ez}</li><li>${kw}</li><li>${fuel}</li><li>${box}</li><li>Grau</li></ul></div></article></div>`;
+  const page = (n: number, boxes: string) => `<base href="https://avag.test"><form><select name="user_avaggwboerse_pi1[loc]" onchange="updateSearch();"><option value="313">Karlsruhe</option></select></form>
+    <button type="submit"><span>${n}</span> Fahrzeuge anzeigen</button><div id="searchResult"><div class="row gwsearchresult vehicle-boxes">${boxes}</div></div>`;
+  const u1 = 'https://avag.test/gebrauchtwagen/fahrzeugangebote.html?user_avaggwboerse_pi1%5Bloc%5D=313';
+  const p1 = page(3, box('5690689', 'peugeot-2008-12-puretech-130', 'Peugeot 2008 1.2 PureTech 130 Allure Pano + SD + SHZ', 'Gebrauchtwagen', '60.596 km', '03/2019', '96 kW (131 PS)', 'Benzin', 'Handschaltung', '10.290,-')
+    + box('6461136', 'opel-astra-sports-tourer', 'Opel Astra Sports Tourer 1.2 Turbo Elegance', 'Neuwagen', '10 km', '11/2026', '96 kW (130 PS)', 'Benzin', 'Automatik', '27.990,-'));
+  pages[u1] = page(3, box('5690689', 'peugeot-2008-12-puretech-130', 'Peugeot 2008 1.2 PureTech 130 Allure Pano + SD + SHZ', 'Gebrauchtwagen', '60.596 km', '03/2019', '96 kW (131 PS)', 'Benzin', 'Handschaltung', '10.290,-'));
+  pages[`${u1}&user_avaggwboerse_pi1%5Bentries_per_page%5D=60`] = p1;
+  // Page réelle (30/11) : en page 2, les liens des voitures portent « ?seite=2 » après « .html ».
+  pages[`${u1}&user_avaggwboerse_pi1%5Bentries_per_page%5D=60&seite=2`] = page(3, box('4991875', 'opel-mokka-12-elegance', 'Opel Mokka 1.2 Elegance LED SHZ', 'Kurzzulassung', '1.250 km', '09/2026', '74 kW (100 PS)', 'Benzin', 'Handschaltung', '21.490,-', '?seite=2'));
+  ok(dsa.detectDealerProvider(pages[u1]) === 'avaggw', 'AVAG : bourse VO « user_avaggwboerse » à cartes « vehicle-box » reconnue (avaggw)');
+  const a = await dsa.fetchDealerStock(u1);
+  const p08 = a.vehicles.find((v) => v.external_id === '5690689'), ast = a.vehicles.find((v) => v.external_id === '6461136'), mok = a.vehicles.find((v) => v.external_id === '4991875');
+  ok(a.vehicles.length === 3 && a.declared === 3 && a.pages === 2 && p08?.price === 10290 && p08?.km === 60596 && p08?.year === 2019 && p08?.power_ch === 131 && p08?.fuel === 'Benzin' && p08?.gearbox === 'Manuelle'
+    && p08?.title === 'Peugeot 2008 1.2 PureTech 130 Allure Pano + SD + SHZ' && p08?.url === 'https://avag.test/gebrauchtwagen/fahrzeugangebote/fahrzeug/peugeot-2008-12-puretech-130-5690689.html'
+    && ast?.body === 'neuve' && ast?.gearbox === 'Automatique' && mok?.url === 'https://avag.test/gebrauchtwagen/fahrzeugangebote/fahrzeug/opel-mokka-12-elegance-4991875.html' && mok?.km === 1250,
+    'AVAG : 60 par page avec le filtre de site gardé, page 2 lue (liens « ….html?seite=2 »), prix « 10.290,- », km, 1re immatriculation, PS, énergie, boîte, titre complet, « Neuwagen » = neuve', [a.vehicles.length, a.pages, p08, mok?.url]);
+}
+
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

@@ -32,8 +32,8 @@ import { getFxRates } from './fx';
 import { powerFromText } from '../src/lib/powerText';
 import { fuelFamily, gearboxFamily } from '../src/lib/vehicleFamilies';
 
-export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms';
-const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms'];
+export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms' | 'avaggw';
+const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms', 'avaggw'];
 
 /**
  * BOÎTE À APPRENDRE (01/10, demande Channing) : une vitrine inconnue n'est
@@ -407,6 +407,8 @@ export function detectDealerProvider(html: string): DealerProvider | null {
   if (/<script id="__NEXT_DATA__"/.test(html) && /"pageType":"CAR_RESULT"/.test(html) && /"type":"SEARCH_RESULTS"/.test(html) && /"baseDomain":"/.test(html)) return 'bee2link';
   // ponukacms (FINAL-CD, SK, 30/11) : cartes « fc-contwrap », total « cars_count », recherche « include/ponuka-search.php ».
   if (/<span id="cars_count">/.test(html) && /include\/ponuka-search\.php/.test(html) && /<div class="fc-contwrap /.test(html)) return 'ponukacms';
+  // avaggw (AVAG, DE / AT, 30/11) : bourse VO TYPO3 « user_avaggwboerse », cartes « vehicle-box » rendues dans la page.
+  if (/gwsearchresult vehicle-boxes/.test(html) && /gwsearchresult-headline/.test(html) && /user_avaggwboerse_pi1/.test(html)) return 'avaggw';
   // allwheels (Houman, BE, 27/11) : extension WordPress « All Wheels », cartes « aw-vehicle » rendues dans la page.
   if (/<div class="aw-vehicle">/.test(html) && /class="aw-vehicle-meta"/.test(html)) return 'allwheels';
   // suzukinl (concessions Suzuki NL, 27/11) : page « occasions » d'une concession sur suzuki.nl (composant « Occasion », API publique).
@@ -4921,6 +4923,69 @@ async function scrapePonukaCms(url: string, firstHtml: string): Promise<DealerSt
   if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
   return { provider: 'ponukacms', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
 }
+// ── avaggw (Allemagne et Autriche, 30/11 : concessions Opel / Peugeot / Citroën du groupe AVAG — Zschernitz, Hübner,
+//    Autohaus Dresden, Auto Center Chemnitz, Wickenhäuser, Nau, Eisner, AV NÖ) : bourse VO commune des sites AVAG (extension
+//    TYPO3 « user_avaggwboerse »), cartes « vehicle-box » rendues dans la page, sans jeton. 60 voitures par page avec
+//    « user_avaggwboerse_pi1[entries_per_page]=60 » (lien proposé par le site), pages « seite=N », le filtre de site
+//    « user_avaggwboerse_pi1[loc]=<n°> » de l'adresse est gardé (un seul site par adresse ; sans filtre : tous les sites de la
+//    concession). Total : « 163 Fahrzeuge anzeigen ». Carte : n° (« <a name="v5690689"> »), titre complet (alt de la photo),
+//    « Unser Hauspreis » 10.290,-, puis état / km / 1re immatriculation MM/AAAA / kW (PS) / énergie / boîte / couleur.
+export function parseAvagGw(html: string, pageUrl: string): DealerVehicle[] {
+  const base = html.match(/<base href="([^"]+)"/)?.[1] ?? new URL(pageUrl).origin;
+  const root = base.replace(/\/?$/, '/');
+  const out: DealerVehicle[] = [];
+  for (const raw of html.split(/<div class="[^"]*\bvehicle-box\b[^"]*">/).slice(1)) {
+    const part = raw.split(/<div class="[^"]*\bvehicle-box\b[^"]*">/)[0];
+    const id = part.match(/<a name="v(\d+)"/)?.[1];
+    const href = part.match(/href="([^"?]*\/fahrzeug\/[^"?]+\.html)(?:\?[^"]*)?"/)?.[1]; // pages 2 et suivantes : « ….html?seite=2 »
+    if (!id || !href) continue;
+    const alt = htmlText(part.match(/<img[^>]+alt="([^"]*)"/)?.[1] ?? '');
+    const head = htmlText(part.match(/gwsearchresult-headline">\s*<a[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? '');
+    const title = alt.length >= head.length ? alt : head;
+    const lis = [...(part.match(/<ul class="vehicle-info">([\s\S]*?)<\/ul>/)?.[1] ?? '').matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => htmlText(m[1])).filter(Boolean);
+    const state = lis[0] ?? '';
+    const kmT = lis.find((t) => /\bkm$/i.test(t)) ?? null;
+    const first = lis.find((t) => /^\d{2}\/\d{4}$/.test(t)) ?? null;
+    const ps = lis.find((t) => /\bkW\b/i.test(t))?.match(/\((\d+)\s*PS\)/i)?.[1];
+    const box = lis.find((t) => /schalt|automat|getriebe|dsg|cvt/i.test(t)) ?? null;
+    const fuel = lis.find((t) => /benzin|diesel|elektr|hybrid|erdgas|autogas|lpg|cng|wasserstoff/i.test(t)) ?? null;
+    const price = priceOrNull(part.match(/class="gwsearchresult-price-price">([^<]*)</)?.[1]);
+    const { brand, model } = splitTitle(title);
+    const img = part.match(/<img[^>]+src="([^"]+)"/)?.[1] ?? null;
+    out.push({
+      external_id: id, url: new URL(unesc(href), root).toString(), title, brand, model, price, currency: 'EUR',
+      km: kmOf(kmT), year: first ? yearOf(first) : null, fuel, gearbox: gearboxOf(box), plate: null, vin: null,
+      body: /^neuwagen$/i.test(state) ? 'neuve' : null, image: img ? new URL(unesc(img), root).toString() : null, listed_at: null,
+      status: price == null ? 'price_on_request' : null, power_ch: ps ? Number(ps) : powerFromText(title),
+    });
+  }
+  return out;
+}
+async function scrapeAvagGw(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  const add = (html: string) => { let n = 0; for (const v of parseAvagGw(html, url)) if (!seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); n++; } return n; };
+  const totalOf = (html: string) => num(html.match(/(\d[\d.]*)\s*(?:<[^>]+>\s*)*Fahrzeuge?\s*(?:<[^>]+>\s*)*anzeigen/)?.[1]?.replace(/\./g, ''));
+  const warnings: string[] = [];
+  // Première page à 60 voitures (la page par défaut en montre 10) : même filtre de site que l'adresse de la fiche.
+  const pageUrl = (p: number) => { const u = new URL(url); u.searchParams.set('user_avaggwboerse_pi1[entries_per_page]', '60'); if (p > 1) u.searchParams.set('seite', String(p)); else u.searchParams.delete('seite'); return u.toString(); };
+  let first = firstHtml;
+  const r1 = await getTextPatient(pageUrl(1));
+  if (r1.status === 200) first = r1.text; else warnings.push(`page 1 (60 par page) : HTTP ${r1.status}, page par défaut gardée`);
+  const declared = totalOf(first);
+  let pages = 1;
+  const perPage = add(first);
+  const cap = declared != null && perPage > 0 ? Math.min(150, Math.ceil(declared / perPage) + 1) : 50;
+  for (let p = 2; p <= cap && (declared == null || out.length < declared); p++) {
+    await sleep(PAGE_DELAY_MS);
+    const r = await getTextPatient(pageUrl(p));
+    if (r.status !== 200) { warnings.push(`page ${p} : HTTP ${r.status}`); break; }
+    if (add(r.text) === 0) break;
+    pages = p;
+  }
+  if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
+  return { provider: 'avaggw', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
+}
 // ── suzukinl (concessions Suzuki des Pays-Bas, 27/11) : la page « occasions » d'une concession sur suzuki.nl
 //    (« /auto/dealers/<n°>/<nom>/occasions/ ») porte un composant « Occasion » avec l'adresse de l'API publique de Suzuki
 //    (data-prop-occasion-api-url, POST JSON sans clé ni jeton) et le n° de la concession (data-prop-dealer). Corps :
@@ -8872,6 +8937,7 @@ export async function fetchDealerStock(url: string, onProgress?: StockProgress):
   if (provider === 'carspecs') return scrapeCarSpecs(url, first.text);
   if (provider === 'bee2link') return scrapeBee2link(url, first.text);
   if (provider === 'ponukacms') return scrapePonukaCms(url, first.text);
+  if (provider === 'avaggw') return scrapeAvagGw(url, first.text);
   if (provider === 'nextcars') return scrapeNextCars(url, first.text);
   if (provider === 'eveho') return scrapeEveho(url, first.text);
   if (provider === 'autopalace') return scrapeAutopalace(url, first.text);
