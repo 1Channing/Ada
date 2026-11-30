@@ -222,18 +222,25 @@ export function analyzeClients(
 export async function loadCountryBrandVehicles(contactIds: string[], brand: string): Promise<{ vehicles: StockVehicle[]; runs: Array<{ contact_id: string; started_at: string }>; error: string | null }> {
   if (!contactIds.length) return { vehicles: [], runs: [], error: null };
   const word = brand.trim().split(/\s+/)[0].replace(/[%,()]/g, '');
+  // UNE REQUÊTE PAR CONCESSION, HUIT EN PARALLÈLE (30/11, Channing : « canceling statement due to statement timeout »
+  // sur « Lecture des vitrines France pour MINI »). Mesuré : 49 vitrines françaises = 63 000 voitures relevées ; une
+  // seule requête « contact_id in (60) + marque ou titre ilike + tri » balaie tout (8,5 s, au-delà du délai de la
+  // base). Par concession, l'index (contact_id, gone_at, last_seen_at) sert et chaque lecture prend moins d'une seconde.
   const vehicles: StockVehicle[] = [];
-  for (let i = 0; i < contactIds.length; i += 60) {
-    const ids = contactIds.slice(i, i + 60);
+  let failure: string | null = null;
+  const one = async (id: string) => {
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await untyped.from('network_stock_vehicles').select('*').in('contact_id', ids)
+      const { data, error } = await untyped.from('network_stock_vehicles').select('*').eq('contact_id', id)
         .or(`brand.ilike.%${word}%,title.ilike.%${word}%`).order('last_seen_at', { ascending: false }).range(from, from + 999);
-      if (error) return { vehicles: [], runs: [], error: /does not exist|schema cache|relation/i.test(error.message) ? 'SQL du 30/09 (network_stock_*) à coller.' : error.message };
+      if (error) { failure ??= /does not exist|schema cache|relation/i.test(error.message) ? 'SQL du 30/09 (network_stock_*) à coller.' : error.message; return; }
       const batch = (data ?? []) as StockVehicle[];
       vehicles.push(...batch);
-      if (batch.length < 1000 || vehicles.length >= 50_000) break;
+      if (batch.length < 1000 || vehicles.length >= 50_000) return;
     }
-  }
+  };
+  const queue = [...contactIds];
+  await Promise.all(Array.from({ length: Math.min(8, queue.length) }, async () => { while (queue.length && !failure) await one(queue.shift() as string); }));
+  if (failure) return { vehicles: [], runs: [], error: failure };
   const since = new Date(Date.now() - 120 * 86_400_000).toISOString();
   const runs: Array<{ contact_id: string; started_at: string }> = [];
   for (let i = 0; i < contactIds.length; i += 60) {
