@@ -226,12 +226,17 @@ export async function loadCountryBrandVehicles(contactIds: string[], brand: stri
   // sur « Lecture des vitrines France pour MINI »). Mesuré : 49 vitrines françaises = 63 000 voitures relevées ; une
   // seule requête « contact_id in (60) + marque ou titre ilike + tri » balaie tout (8,5 s, au-delà du délai de la
   // base). Par concession, l'index (contact_id, gone_at, last_seen_at) sert et chaque lecture prend moins d'une seconde.
+  // Colonnes utiles seulement (sans l'image ni les identifiants de relevé) : mesuré sur Autosphère (20 000 voitures),
+  // « select * » trié = 4,1 s, les colonnes utiles = 0,7 s — et quatre lectures à la fois, pas huit.
+  const COLS = 'id, contact_id, external_id, url, title, brand, model, price, price_prev, price_first, price_history, currency, km, year, fuel, gearbox, body, power_ch, status, listed_at, first_seen_at, last_seen_at, gone_at';
   const vehicles: StockVehicle[] = [];
   let failure: string | null = null;
   const one = async (id: string) => {
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await untyped.from('network_stock_vehicles').select('*').eq('contact_id', id)
-        .or(`brand.ilike.%${word}%,title.ilike.%${word}%`).order('last_seen_at', { ascending: false }).range(from, from + 999);
+      const { data, error } = await untyped.from('network_stock_vehicles').select(COLS).eq('contact_id', id)
+        // Pages par identifiant, pas par date : « tri par last_seen_at + filtre marque » faisait parcourir tout le stock de la
+        // concession dans l'ordre de l'index (Autosphère : 4,7 s), par id le filtre passe d'abord (0,8 s).
+        .or(`brand.ilike.%${word}%,title.ilike.%${word}%`).order('id').range(from, from + 999);
       if (error) { failure ??= /does not exist|schema cache|relation/i.test(error.message) ? 'SQL du 30/09 (network_stock_*) à coller.' : error.message; return; }
       const batch = (data ?? []) as StockVehicle[];
       vehicles.push(...batch);
@@ -239,7 +244,7 @@ export async function loadCountryBrandVehicles(contactIds: string[], brand: stri
     }
   };
   const queue = [...contactIds];
-  await Promise.all(Array.from({ length: Math.min(8, queue.length) }, async () => { while (queue.length && !failure) await one(queue.shift() as string); }));
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => { while (queue.length && !failure) await one(queue.shift() as string); }));
   if (failure) return { vehicles: [], runs: [], error: failure };
   const since = new Date(Date.now() - 120 * 86_400_000).toISOString();
   const runs: Array<{ contact_id: string; started_at: string }> = [];
