@@ -64,9 +64,10 @@ async function tick(): Promise<void> {
     const { data, error } = await supabase.from('purchase_invoices').select('id, file_path, file_name, content_type, created_by').eq('status', 'a_lire').order('created_at', { ascending: true }).limit(5);
     if (error) { if (!warned && !/does not exist|schema cache/i.test(error.message)) { warned = true; console.warn(`[ACHATS] file illisible : ${error.message}`); } return; }
     const rows = (data ?? []) as Row[];
-    if (rows.length === 0) return;
+    if (rows.length === 0) { await forwardPending(); return; }
     const ds = await deals();
     for (const r of rows) await readOne(r, ds);
+    await forwardPending();
   } catch (e) {
     console.warn(`[ACHATS] passage en échec : ${e instanceof Error ? e.message : String(e)}`);
   } finally { running = false; }
@@ -109,6 +110,21 @@ async function readOne(r: Row, ds: DealRef[]): Promise<void> {
     const msg = e instanceof Error ? e.message : String(e);
     if (e instanceof AiUnavailable || e instanceof BudgetReached) await fail(`lecture IA impossible : ${msg}`);
     else await fail(`lecture en échec : ${msg}`);
+  }
+}
+
+/** Transmission automatique des pièces lues qui ne sont pas encore parties (envoi raté au moment de la lecture : base
+ *  refusant l'e-mail, worker redémarré) ; une pièce en échec n'est retentée qu'au bout de 10 minutes. */
+const retryAt = new Map<string, number>();
+async function forwardPending(): Promise<void> {
+  const cfg = await inqomConfig();
+  if (!cfg.email || !cfg.auto) return;
+  const { data } = await supabase.from('purchase_invoices').select('id, created_by').in('status', ['lue', 'validee']).is('inqom_email_id', null)
+    .gt('created_at', new Date(Date.now() - 7 * 86_400_000).toISOString()).order('created_at', { ascending: true }).limit(5);
+  for (const r of (data ?? []) as Array<{ id: string; created_by: string | null }>) {
+    if ((retryAt.get(r.id) ?? 0) > Date.now()) continue;
+    retryAt.set(r.id, Date.now() + 10 * 60_000);
+    await maybeForwardToInqom(r.id, r.created_by);
   }
 }
 

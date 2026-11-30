@@ -81,8 +81,22 @@ const dateOrNull = (v: unknown): string | null => {
   m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   return null;
 };
-export const normVin = (v: unknown): string | null => { const s = String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return s.length === 17 && !/[IOQ]/.test(s) ? s : null; };
-export const normPlate = (v: unknown): string | null => { const s = String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return s.length >= 4 && s.length <= 10 ? s : null; };
+/** Premier VIN valide d'un texte (une pièce peut en porter plusieurs : bon de commande de 2 MINI, 30/11 → le premier, le reste
+ *  reste lisible dans la description et les remarques). */
+export const normVin = (v: unknown): string | null => {
+  for (const tok of String(v ?? '').toUpperCase().split(/[^A-Z0-9]+/)) if (tok.length === 17 && !/[IOQ]/.test(tok) && /\d/.test(tok)) return tok;
+  return null;
+};
+/** Première immatriculation plausible (« GR-139-RK ; GS-526-BH » → GR139RK) : jeton de 4 à 10 caractères avec au moins un chiffre. */
+export const normPlate = (v: unknown): string | null => {
+  const raw = String(v ?? '').toUpperCase();
+  const siv = raw.match(/\b([A-Z]{2})[\s-]?(\d{3})[\s-]?([A-Z]{2})\b/);
+  if (siv) return `${siv[1]}${siv[2]}${siv[3]}`;
+  const compact = raw.replace(/[^A-Z0-9]/g, ''); // « 1-ABC-123 » (Belgique) → 1ABC123
+  if (compact.length >= 4 && compact.length <= 10 && /\d/.test(compact) && /[A-Z]/.test(compact)) return compact;
+  for (const tok of raw.split(/[^A-Z0-9]+/)) if (tok.length >= 4 && tok.length <= 10 && /\d/.test(tok) && /[A-Z]/.test(tok)) return tok;
+  return null;
+};
 
 /** La lecture de l'IA, mise au propre : montants réconciliés (TTC = HT + TVA quand deux des trois sont là), VIN et plaque
  *  normalisés, pays en 2 lettres, régime et catégorie dans le vocabulaire. */

@@ -17,6 +17,9 @@ const y = normalizeExtracted({ amount_ttc: 20000, amount_vat: 0, vat_regime: 'ma
 ok(y.amount_ht === 20000 && y.vat_regime === 'marge' && y.vin === null && y.vat_rate === null && y.confidence === 'moyenne', 'sans TVA : HT = TTC, régime marge gardé, VIN invalide écarté', y);
 const z = normalizeExtracted({ amount_ht: 100, amount_vat: 20, amount_ttc: 120.4 });
 ok(z.amount_ttc === 120 && z.vat_rate === 20 && z.vat_regime === 'normal', 'écart < 1 € sur le TTC corrigé, taux déduit, régime normal déduit de la TVA', z);
+const multi = normalizeExtracted({ vin: 'WMW11DJ0002V23317 ; WMW11DJ0902V36745', plate: 'GR-139-RK ; GS-526-BH' });
+ok(multi.vin === 'WMW11DJ0002V23317' && multi.plate === 'GR139RK', 'deux VIN / deux plaques (bon de commande Espace H, 30/11) → les premiers', multi);
+ok(normalizeExtracted({ plate: '1-ABC-123' }).plate === '1ABC123' && normalizeExtracted({ plate: 'néant' }).plate === null, 'plaque belge gardée, « néant » écarté');
 ok(normalizeExtracted(null).confidence === 'basse' && normalizeExtracted(undefined).amount_ttc === null, 'lecture vide → tout à null, confiance basse');
 ok((PURCHASE_INVOICE_SCHEMA as { required: string[] }).required.length === 23, 'schéma : 23 champs requis');
 const props = (PURCHASE_INVOICE_SCHEMA as { properties: Record<string, { type?: unknown; anyOf?: unknown }> }).properties;
