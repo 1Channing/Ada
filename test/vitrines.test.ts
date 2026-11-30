@@ -1743,5 +1743,22 @@ console.log('\n=== ALLEMAGNE (30/11) : FAHRZEUGBÖRSE OFFICIELLE SUZUKI (suzukid
     'Suzuki Allemagne : n° de concession par l\'API du portail, voitures par 12 (page 2 en objet indexé), prix TTC, km, 1re immat., boîte, kW → ch, démo, 0 km, TVA récupérable, fiche « ?hId= »', r.vehicles.map((v) => [v.external_id, v.title]));
 }
 
+console.log('\n=== ALLEMAGNE (30/11) : PORTAIL SUZUKI SANS PAGE « FAHRZEUGBOERSE » (404, MÊME APPLI) → N° DE PORTAIL PAR LA RACINE ===\n');
+{
+  const dsd2 = await import('../worker/dealerStock');
+  const page = 'https://hws.test/helmering/beratung-und-kauf/fahrzeugboerse';
+  // Réel (30/11) : la page répond 404 mais sert la même appli ; le CMS ne la connaît pas, il connaît la racine du portail.
+  pages[page] = '<!doctype html><html lang="de"><head><link rel="preload" href="/fonts/SuzukiPROBold.woff" as="font"/><link rel="canonical" href="https://haendler.suzuki.de/helmering/"/></head><body><div id="app"></div></body></html>';
+  statuses[page] = 404;
+  pages[`https://hws.test/cms/api/delivery/de/GLOBAL/page?url=${encodeURIComponent('https://hws.test/helmering')}`] = JSON.stringify({ success: true, body: { portal: { id: 371 } } });
+  pages['https://hws.test/cms/api/delivery/car-dealer-info?id=371'] = JSON.stringify({ id: '036123', name: 'Autohaus Helmering' });
+  pages['https://hws.test/cms/api/delivery/vehicle-data {"currentPage":1,"merchantId":"036123","makeId":{"selected":["all"]}}'] = JSON.stringify({ items: [
+    { listingId: 501, offerType: 'USED', make: 'Fiat', model: '500', modelVersion: '1.0 Hybrid Dolcevita', mileage: 12000, firstRegistrationDate: '2024-04-01', primaryFuelTypeId: { name: 'Super' }, transmission: 'Manuell', power: 51, prices: [{ currency: 'EUR', price: '14990.0' }] }],
+    filter: { results: 1 } });
+  const r = await dsd2.fetchDealerStock(page);
+  ok(r.provider === 'suzukide' && r.vehicles.length === 1 && r.vehicles[0]?.brand === 'Fiat' && r.vehicles[0]?.price === 14990,
+    'Suzuki Allemagne : page « fahrzeugboerse » en 404 mais appli du portail reconnue, n° de portail lu sur la racine, voitures lues (Helmering, Gerhards)', r);
+}
+
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

@@ -5435,7 +5435,11 @@ async function scrapeSuzukiDe(url: string): Promise<DealerStockResult> {
     if (r.status !== 200) throw new Error(`HTTP ${r.status} sur ${path.split('?')[0]}`);
     return JSON.parse(r.text);
   };
-  const pageJson = await getJson(`/cms/api/delivery/de/GLOBAL/page?url=${encodeURIComponent(page)}`);
+  // Portail sans page « fahrzeugboerse » dans le CMS (30/11 : Gerhards, Helmering — la page répond 404) : le n° de portail se
+  // lit sur la racine « /<concession> », l'API des voitures fonctionne quand même.
+  const root = `${u.origin}/${u.pathname.split('/').filter(Boolean)[0] ?? ''}`;
+  const pageJson = await getJson(`/cms/api/delivery/de/GLOBAL/page?url=${encodeURIComponent(page)}`)
+    .catch(() => (root !== page ? getJson(`/cms/api/delivery/de/GLOBAL/page?url=${encodeURIComponent(root)}`) : null));
   const portalId = pageJson?.body?.portal?.id;
   if (portalId == null) throw new Error('portail de la concession introuvable (page inconnue de haendler.suzuki.de)');
   const info = await getJson(`/cms/api/delivery/car-dealer-info?id=${encodeURIComponent(String(portalId))}`);
@@ -9437,7 +9441,9 @@ async function scrapeTodosJazdene(url: string, firstHtml: string): Promise<Deale
 
 export async function fetchDealerStock(url: string, onProgress?: StockProgress): Promise<DealerStockResult> {
   const first = await getTextPatient(url); // 04/11 : MotorK (Sofibrie, SIPA) répond 429 dès la première page après une rafale
-  if (first.status !== 200) throw new Error(`page du stock : HTTP ${first.status}`);
+  // 30/11 : le portail Suzuki allemand (haendler.suzuki.de) répond 404 sur la page « fahrzeugboerse » de certaines concessions
+  // tout en servant la même appli Vue, et son API rend bien leurs voitures (Gerhards 1, Helmering 2) : lue quand même.
+  if (first.status !== 200 && !(first.status === 404 && detectDealerProvider(first.text) === 'suzukide')) throw new Error(`page du stock : HTTP ${first.status}`);
   const provider = detectDealerProvider(first.text);
   if (!provider) {
     const title = first.text.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s+/g, ' ').trim() ?? null;
