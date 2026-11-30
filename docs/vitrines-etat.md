@@ -39,6 +39,7 @@ Sur les 64 : 34 l'étaient déjà, 30 le sont devenues (15 complétées, 15 jama
 | FR | SOFIBRIE/ECO DES NATIONS | `webspark` | 286 · 100 / 100 / 100 / 100 / **0** | page 1 : boîte 13 / 13 ; 1 316 annoncées | à confirmer au relevé de nuit (≈ 102 pages) |
 | FR | BONY AUTOMOBILES/COBA | `webspark` | 1950 · 100 / **67** / 100 / 100 / **0** | page 1 : boîte 15 / 15 ; 3 385 annoncées | à confirmer au relevé de nuit (≈ 226 pages) ; neuves : km 0 |
 | DE | MFH Mehrmarken-Fahrzeughandel / Osna-Autos | `autrado` | 15000 · **0** / **0** / **0** / **0** / **0** | 17 726 / 17 726 (enquête) ; échantillon Toyota 228 / 228, 5 champs 100 % | hebdomadaire : prochain relevé ≥ 23/11, sauf « Relever maintenant » (≈ 40 min) |
+| AT | Autopark Innsbruck (Innsbruck, Vomp, Wörgl, Pfaffenhofen) | `pxcamm` | jamais lue (« site vitrine non reconnu », 30/11 15:17) | 756 / 756 en 8 pages ; prix, km, énergie, VIN, photo 100 %, boîte 99 %, année 60 % | widget pixelconcept AMM v3 (API JSON de l'éditeur, clé publique du widget lue dans la page) ; les 302 neuves n'ont pas de 1re immatriculation (année vide, comme Voets) ; 2 voitures sans boîte ni énergie publiées |
 | DE | J.W. Handelsgesellschaft mbH | `audaris` | jamais lue | 765 / 765, 5 champs 100 % | — |
 | DE | Autohaus Keller GmbH & Co. KG | `carlution` | jamais lue | 347 / 347, 5 champs 100 % | 89 neuves datées par l'année de construction publiée |
 | ES | OCASIONPLUS LA MAQUINISTA II | `ocasionplus` | jamais lue | 205 / 205, 5 champs 100 % | — |

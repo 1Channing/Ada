@@ -32,8 +32,8 @@ import { getFxRates } from './fx';
 import { powerFromText } from '../src/lib/powerText';
 import { fuelFamily, gearboxFamily } from '../src/lib/vehicleFamilies';
 
-export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms' | 'avaggw';
-const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms', 'avaggw'];
+export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms' | 'avaggw' | 'pxcamm';
+const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms', 'avaggw', 'pxcamm'];
 
 /**
  * BOÎTE À APPRENDRE (01/10, demande Channing) : une vitrine inconnue n'est
@@ -506,6 +506,8 @@ export function detectDealerProvider(html: string): DealerProvider | null {
   if (/autovoorraad\.uname-it\.nl\/cawclient/.test(html) && /productList__item/.test(html)) return 'cartelcaw';
   // infinit (Le Bon Plan Auto, 18/11) : <div id="root"><div data-prerendered> + script module /assets/index-….js.
   if (/<div id="root"><div data-prerendered>/.test(html) && /<script type="module" crossorigin src="\/assets\/index-[\w-]+\.js">/.test(html)) return 'infinit';
+  // pxcamm (Autopark Innsbruck, 30/11) : widget « AMM v3 » de pixelconcept, monté dans <div id="am-marketplace" apikey= apiurl=>.
+  if (/<div[^>]*id="am-marketplace"[^>]*\bapikey="[^"]+"/.test(html) || (/cdn\.dein\.auto\/pxc-amm/.test(html) && /id="am-marketplace"/.test(html))) return 'pxcamm';
   return null;
 }
 
@@ -5778,6 +5780,92 @@ export async function scrapeInfinit(url: string, firstHtml: string): Promise<Dea
   return { provider: 'infinit', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
 }
 
+// ── pxcamm (Autopark Innsbruck, AT, 30/11) : site WordPress dont la bourse est le widget « AMM v3 » de pixelconcept
+//    (cdn.dein.auto/pxc-amm-3), rendu dans le navigateur. La page porte <div id="am-marketplace" apikey="…"
+//    apiurl="https://api.pixel-base.de/marketplace/v3-<n>/"> : la clé est l'identifiant public du widget, envoyé par tout
+//    visiteur (comme le profil Infinit), pas un secret. Le widget lit GET <apiurl>vehicles/?apikey=…&culture=en-US&take=…
+//    &skip=…&orderby=Price&orderdir=asc → { items, total } ; chaque voiture est STRUCTURÉE (marque, modèle, version, VIN,
+//    km, kW/ch, énergie en « groups », boîte en « groups », 1re immatriculation, prix TTC + devise + « sur demande »,
+//    réservation, type (neuve / démo / occasion), site, photo). Fiche : ?pxc-view=vehicle-details&slug=…&vehicle-id=<id>.
+//    Périmètre : tout ce que la bourse affiche sans filtre (30/11 : 756 = 454 occasions et démos + 302 neuves).
+type PxcNamed = { id?: number; name?: string | null; groups?: string[] | null } | null | undefined;
+type PxcDate = { date?: string | null; dateString?: string | null } | null | undefined;
+type PxcItem = {
+  id?: number; manufacturer?: PxcNamed; model?: PxcNamed; modelExtension?: string | null; vin?: string | null; mileage?: number | null;
+  kw?: number | null; hp?: number | null; fuel?: PxcNamed; gearbox?: PxcNamed; body?: PxcNamed; previousUsageType?: PxcNamed;
+  dateOfFirstRegistration?: PxcDate; pluginHybrid?: boolean | null; hasReservation?: boolean | null;
+  consumerPrice?: { totalPrice?: number | null; currency?: string | null; priceOnRequest?: boolean | null } | null;
+  contact?: { name?: string | null; town?: string | null } | null; mediaItems?: Array<{ downloadUrl?: string | null; type?: string | null }> | null;
+};
+const PXC_FUEL: Record<string, string> = { gasoline: 'Essence', diesel: 'Diesel', elektro: 'Électrique', hybrid: 'Hybride', gas: 'GPL', hydrogen: 'Hydrogène' };
+const pxcSlug = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+/** Clé et adresse d'API du widget, lues dans la page (attributs du conteneur ; l'adresse aussi sur le script de chargement). */
+export function pxcAmmConfig(html: string): { apikey: string; apiurl: string } | null {
+  const div = html.match(/<div[^>]*id="am-marketplace"[^>]*>/)?.[0] ?? '';
+  const apikey = div.match(/\bapikey="([^"]+)"/)?.[1] ?? null;
+  const apiurl = div.match(/\bapiurl="([^"]+)"/)?.[1] ?? html.match(/<script[^>]*src="https?:\/\/cdn\.dein\.auto\/pxc-amm[^"]*"[^>]*\bapi-url="([^"]+)"/)?.[1] ?? null;
+  return apikey && apiurl ? { apikey, apiurl: apiurl.replace(/\/+$/, '') + '/' } : null;
+}
+/** Page JSON de l'API pixelconcept → véhicules (fonction pure). `pageUrl` = adresse de la bourse, sans ses paramètres. */
+export function parsePxcAmmPage(json: string, pageUrl: string): { total: number | null; vehicles: DealerVehicle[] } {
+  let d: { items?: PxcItem[]; total?: number };
+  try { d = JSON.parse(json); } catch { return { total: null, vehicles: [] }; }
+  const vehicles: DealerVehicle[] = [];
+  for (const it of d.items ?? []) {
+    if (it.id == null) continue;
+    const brand = it.manufacturer?.name?.trim() || null;
+    const model = it.model?.name?.trim() || null;
+    const version = (it.modelExtension ?? '').replace(/\s+/g, ' ').trim();
+    const title = [brand, model, version].filter(Boolean).join(' ');
+    const cp = it.consumerPrice;
+    const onRequest = cp?.priceOnRequest === true;
+    const price = onRequest ? null : priceOrNull(cp?.totalPrice);
+    const fuelGroup = (it.fuel?.groups ?? [])[0] ?? '';
+    const fuel = it.pluginHybrid && fuelGroup === 'hybrid' ? 'Hybride rechargeable' : PXC_FUEL[fuelGroup] ?? (it.fuel?.name?.trim() || null);
+    const gearGroup = (it.gearbox?.groups ?? [])[0] ?? '';
+    const gearbox = gearGroup === 'automatic' ? 'Automatique' : gearGroup === 'manual' ? 'Manuelle' : fuelGroup === 'elektro' ? 'Automatique' : gearboxOf(it.gearbox?.name);
+    const u = new URL(pageUrl); u.search = ''; u.hash = '';
+    u.searchParams.set('pxc-view', 'vehicle-details'); u.searchParams.set('slug', pxcSlug(title) || String(it.id)); u.searchParams.set('vehicle-id', String(it.id));
+    const hp = num(it.hp), kw = num(it.kw);
+    vehicles.push({
+      external_id: String(it.id), url: u.toString(), title, brand, model, price,
+      km: it.mileage != null && it.mileage >= 0 ? Math.round(it.mileage) : null,
+      year: yearOf(it.dateOfFirstRegistration?.date ?? it.dateOfFirstRegistration?.dateString ?? null),
+      fuel, gearbox, plate: null, vin: it.vin?.trim() || null, body: it.body?.name?.trim() || null,
+      image: it.mediaItems?.find((m) => !m.type || /image/i.test(m.type))?.downloadUrl ?? null, listed_at: null,
+      status: it.hasReservation ? 'reserved' : price == null ? 'price_on_request' : null,
+      currency: cp?.currency?.trim() || 'EUR',
+      power_ch: hp != null && hp > 0 ? Math.round(hp) : kw != null && kw > 0 ? Math.round(kw * 1.36) : powerFromText(version),
+      location: it.contact?.town?.trim() || it.contact?.name?.trim() || null,
+    });
+  }
+  return { total: typeof d.total === 'number' ? d.total : null, vehicles };
+}
+export async function scrapePxcAmm(url: string, firstHtml: string): Promise<DealerStockResult> {
+  const cfg = pxcAmmConfig(firstHtml);
+  if (!cfg) return { provider: 'pxcamm', total: null, declared: null, vehicles: [], pages: 0, warnings: ['widget pixelconcept sans clé ni adresse d\'API dans la page : vitrine non lue'] };
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  const warnings: string[] = [];
+  let declared: number | null = null;
+  let pages = 0;
+  const TAKE = 100;
+  for (let skip = 0, guard = 0; guard < 200; guard++) {
+    if (pages > 0) await sleep(PAGE_DELAY_MS);
+    const r = await getTextPatient(`${cfg.apiurl}vehicles/?apikey=${encodeURIComponent(cfg.apikey)}&culture=en-US&orderby=Price&orderdir=asc&take=${TAKE}&skip=${skip}`, { headers: { Accept: 'application/json' } });
+    if (r.status !== 200) { warnings.push(`API pixelconcept (skip=${skip}) : HTTP ${r.status}`); break; }
+    const { total, vehicles } = parsePxcAmmPage(r.text, url);
+    declared = declared ?? total;
+    pages++;
+    let fresh = 0;
+    for (const v of vehicles) if (!seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); fresh++; }
+    if (vehicles.length === 0 || fresh === 0 || (declared != null && out.length >= declared)) break;
+    skip += vehicles.length;
+  }
+  if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
+  return { provider: 'pxcamm', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
+}
+
 // ── acaicms (Domingo Alonso Ocasión, Canaries, 18/11) : CMS « Acai » de Coco Solution. La liste est rendue côté
 //    serveur, 21 cartes triées par prix croissant (à prix égal : km décroissant), et la page annonce le compte du
 //    filtre courant (window.COUNT_LISTADO_MODELOS). « Ver más » passe par /hooks/getModelList/ avec un jeton
@@ -8966,6 +9054,7 @@ export async function fetchDealerStock(url: string, onProgress?: StockProgress):
   if (provider === 'stocklisting') return scrapeStockListing(url, first.text);
   if (provider === 'sfxlisting') return scrapeSfxListing(url, first.text);
   if (provider === 'infinit') return scrapeInfinit(url, first.text);
+  if (provider === 'pxcamm') return scrapePxcAmm(url, first.text);
   if (provider === 'jpauto') return scrapeJpAuto(url, first.text);
   if (provider === 'fwcars') return scrapeFwCars(url, first.text);
   if (provider === 'mbmauto') return scrapeMbm(url, first.text);

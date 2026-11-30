@@ -1458,5 +1458,31 @@ console.log('\n=== ALLEMAGNE / AUTRICHE (30/11) : BOURSE VO DES SITES AVAG (avag
     'AVAG : 60 par page avec le filtre de site gardé, page 2 lue (liens « ….html?seite=2 »), prix « 10.290,- », km, 1re immatriculation, PS, énergie, boîte, titre complet, « Neuwagen » = neuve', [a.vehicles.length, a.pages, p08, mok?.url]);
 }
 
+{
+  console.log('\n=== PXCAMM (Autopark Innsbruck, AT, 30/11) : widget pixelconcept AMM v3, API JSON structurée ===\n');
+  const { readFileSync } = await import('node:fs');
+  const dsb = await import('../worker/dealerStock');
+  const html = `<html><head><script src="https://cdn.dein.auto/pxc-amm-3/pixel_loader.js" api-url="https://api.pixel-base.de/marketplace/v3-11365/" defer></script></head>`
+    + `<body><div id="am-marketplace" apikey="cle-du-widget" apiurl="https://api.pixel-base.de/marketplace/v3-11365/"></div></body></html>`;
+  ok(dsb.detectDealerProvider(html) === 'pxcamm', 'Autopark : conteneur « am-marketplace » avec clé reconnu (pxcamm)', dsb.detectDealerProvider(html));
+  ok(JSON.stringify(dsb.pxcAmmConfig(html)) === JSON.stringify({ apikey: 'cle-du-widget', apiurl: 'https://api.pixel-base.de/marketplace/v3-11365/' }), 'Autopark : clé et adresse d\'API lues dans la page', dsb.pxcAmmConfig(html));
+  // Échantillon réel (3 voitures sur 756, 30/11) : Ford Fiesta occasion, Ford Focus occasion, Citroën AMI de démonstration (électrique, 6 km).
+  const sample = readFileSync(new URL('./fixtures/pxcamm-autopark.json', import.meta.url), 'utf8');
+  pages['https://ap.test/fahrzeugboerse/'] = html;
+  pages['https://api.pixel-base.de/marketplace/v3-11365/vehicles/?apikey=cle-du-widget&culture=en-US&orderby=Price&orderdir=asc&take=100&skip=0'] = sample;
+  pages['https://api.pixel-base.de/marketplace/v3-11365/vehicles/?apikey=cle-du-widget&culture=en-US&orderby=Price&orderdir=asc&take=100&skip=3'] = '{"items":[],"total":756}';
+  const ap = await dsb.fetchDealerStock('https://ap.test/fahrzeugboerse/');
+  const fiesta = ap.vehicles.find((v) => v.external_id === '1765466'), ami = ap.vehicles.find((v) => v.external_id === '1708271');
+  ok(ap.vehicles.length === 3 && ap.declared === 756 && ap.pages === 2, 'Autopark : 3 voitures lues sur une page, total annoncé 756, lecture arrêtée sur la page vide', { n: ap.vehicles.length, declared: ap.declared, pages: ap.pages });
+  ok(fiesta?.brand === 'Ford' && fiesta?.model === 'Fiesta' && fiesta?.title === 'Ford Fiesta EASY 1.25L Sync Edition' && fiesta?.price === 6590 && fiesta?.currency === 'EUR'
+    && fiesta?.km === 155661 && fiesta?.year === 2014 && fiesta?.fuel === 'Essence' && fiesta?.gearbox === 'Manuelle' && fiesta?.vin === 'WF0DXXGAKDEM24422'
+    && fiesta?.power_ch === 82 && fiesta?.location === 'Vomp' && fiesta?.status === null && fiesta?.body === 'Hatchback saloon',
+    'Autopark : Fiesta — marque, modèle, version, prix TTC, km, année, énergie, boîte, VIN, chevaux, site', fiesta);
+  ok(fiesta?.url === 'https://ap.test/fahrzeugboerse/?pxc-view=vehicle-details&slug=ford-fiesta-easy-1-25l-sync-edition&vehicle-id=1765466'
+    && (fiesta?.image ?? '').startsWith('https://image-am.pixel-base.de/image/918/1765466-'), 'Autopark : fiche et photo comme le widget', { url: fiesta?.url, image: fiesta?.image });
+  ok(ami?.fuel === 'Électrique' && ami?.gearbox === 'Automatique' && ami?.km === 6 && ami?.year === 2025 && ami?.price === 8880, 'Autopark : AMI de démonstration — électrique, automatique, 6 km, 2025', ami);
+  ok(ap.warnings.some((w) => /3 véhicule\(s\) lu\(s\) pour 756/.test(w)), 'Autopark : l\'écart avec le total annoncé est signalé', ap.warnings);
+}
+
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

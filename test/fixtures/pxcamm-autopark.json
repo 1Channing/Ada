@@ -1,0 +1,236 @@
+{
+ "items": [
+  {
+   "id": 1765466,
+   "manufacturer": {
+    "id": 227,
+    "name": "Ford",
+    "resourceName": "Ford"
+   },
+   "model": {
+    "id": 2312,
+    "name": "Fiesta"
+   },
+   "modelExtension": "EASY 1.25L Sync Edition",
+   "vin": "WF0DXXGAKDEM24422",
+   "mileage": 155661,
+   "kw": 60,
+   "hp": 82,
+   "fuel": {
+    "groups": [
+     "gasoline"
+    ],
+    "id": 2,
+    "name": "Super"
+   },
+   "gearbox": {
+    "groups": [
+     "manual"
+    ],
+    "id": 2,
+    "name": "Manual gearbox"
+   },
+   "body": {
+    "groups": [
+     "sedan"
+    ],
+    "id": 1,
+    "name": "Hatchback saloon"
+   },
+   "previousUsageType": {
+    "groups": [
+     "Gebrauchtwagen"
+    ],
+    "id": 2,
+    "name": "Used vehicle"
+   },
+   "dateOfFirstRegistration": {
+    "date": "2014-08-28T00:00:00",
+    "dateString": "28.08.2014"
+   },
+   "consumerPrice": {
+    "netPrice": 5491.67,
+    "vatDeductible": true,
+    "vatPercentage": 20.0,
+    "totalPrice": 6590.0,
+    "currency": "EUR",
+    "priceOnRequest": false
+   },
+   "hasReservation": false,
+   "contact": {
+    "name": "Autopark Vomp",
+    "town": "Vomp",
+    "countryCode": "AT"
+   },
+   "mediaItems": [
+    {
+     "downloadUrl": "https://image-am.pixel-base.de/image/918/1765466-2026.11.09.11.52.07-CAP8439069564761780423.jpg?vehicleId=1765466&overlay=3251&lsid=639298702323970000",
+     "fileName": "1765466-2026.11.09.11.52.07-CAP8439069564761780423.jpg",
+     "type": "Image",
+     "widthUriFragment": "&w={width}",
+     "heightUriFragment": "&h={height}"
+    }
+   ],
+   "availableFrom": {
+    "date": "2026-10-28T00:00:00",
+    "dateString": "28.10.2026"
+   },
+   "pluginHybrid": false
+  },
+  {
+   "id": 1765548,
+   "manufacturer": {
+    "id": 227,
+    "name": "Ford",
+    "resourceName": "Ford"
+   },
+   "model": {
+    "id": 3044,
+    "name": "Focus"
+   },
+   "modelExtension": "Lim. 1,0 EcoBoost Trend ",
+   "vin": "WF05XXGCC5GL83479",
+   "mileage": 177305,
+   "kw": 74,
+   "hp": 100,
+   "fuel": {
+    "groups": [
+     "gasoline"
+    ],
+    "id": 2,
+    "name": "Super"
+   },
+   "gearbox": {
+    "groups": [
+     "manual"
+    ],
+    "id": 2,
+    "name": "Manual gearbox"
+   },
+   "body": {
+    "groups": [
+     "sedan"
+    ],
+    "id": 1,
+    "name": "Hatchback saloon"
+   },
+   "previousUsageType": {
+    "groups": [
+     "Gebrauchtwagen"
+    ],
+    "id": 2,
+    "name": "Used vehicle"
+   },
+   "dateOfFirstRegistration": {
+    "date": "2017-03-30T00:00:00",
+    "dateString": "30.03.2017"
+   },
+   "consumerPrice": {
+    "netPrice": 0.0,
+    "vatDeductible": false,
+    "vatPercentage": 0.0,
+    "totalPrice": 7990.0,
+    "currency": "EUR",
+    "priceOnRequest": false
+   },
+   "hasReservation": false,
+   "contact": {
+    "name": "Autopark Innsbruck",
+    "town": "Innsbruck",
+    "countryCode": "AT"
+   },
+   "mediaItems": [
+    {
+     "downloadUrl": "https://image-am.pixel-base.de/image/918/1765548-2026.11.11.12.17.39-IMG_0405.jpg?vehicleId=1765548&lsid=639300709300900000",
+     "fileName": "1765548-2026.11.11.12.17.39-IMG_0405.jpg",
+     "type": "Image",
+     "widthUriFragment": "&w={width}",
+     "heightUriFragment": "&h={height}"
+    }
+   ],
+   "availableFrom": {
+    "date": "2026-10-28T00:00:00",
+    "dateString": "28.10.2026"
+   },
+   "pluginHybrid": false
+  },
+  {
+   "id": 1708271,
+   "manufacturer": {
+    "id": 223,
+    "name": "Citroen",
+    "resourceName": "Citroen"
+   },
+   "model": {
+    "id": 8537,
+    "name": "AMI"
+   },
+   "modelExtension": "BUGGY",
+   "vin": "VR79AZ2D5S5101496",
+   "mileage": 6,
+   "kw": 6,
+   "hp": 8,
+   "fuel": {
+    "groups": [
+     "elektro"
+    ],
+    "id": 8,
+    "name": "Electric"
+   },
+   "gearbox": {
+    "groups": [
+     "automatic"
+    ],
+    "id": 1,
+    "name": "automatic transmission"
+   },
+   "body": {
+    "groups": [
+     "other"
+    ],
+    "id": 18,
+    "name": "(unknown)"
+   },
+   "previousUsageType": {
+    "groups": [
+     "Vorfuehrwagen"
+    ],
+    "id": 8,
+    "name": "Demonstration vehicle"
+   },
+   "dateOfFirstRegistration": {
+    "date": "2025-12-18T00:00:00",
+    "dateString": "18.12.2025"
+   },
+   "consumerPrice": {
+    "netPrice": 7400.0,
+    "vatDeductible": true,
+    "vatPercentage": 20.0,
+    "totalPrice": 8880.0,
+    "currency": "EUR",
+    "priceOnRequest": false
+   },
+   "hasReservation": false,
+   "contact": {
+    "name": "Autopark Innsbruck",
+    "town": "Innsbruck",
+    "countryCode": "AT"
+   },
+   "mediaItems": [
+    {
+     "downloadUrl": "https://image-am.pixel-base.de/image/918/1708271-2026.01.21.11.41.56-CAP3816442520369713949.jpg?vehicleId=1708271&lsid=639046414354500000",
+     "fileName": "1708271-2026.01.21.11.41.56-CAP3816442520369713949.jpg",
+     "type": "Image",
+     "widthUriFragment": "&w={width}",
+     "heightUriFragment": "&h={height}"
+    }
+   ],
+   "availableFrom": {
+    "date": "2025-12-18T00:00:00",
+    "dateString": "18.12.2025"
+   },
+   "pluginHybrid": false
+  }
+ ],
+ "total": 756
+}
