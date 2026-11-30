@@ -1760,5 +1760,27 @@ console.log('\n=== ALLEMAGNE (30/11) : PORTAIL SUZUKI SANS PAGE « FAHRZEUGBOERS
     'Suzuki Allemagne : page « fahrzeugboerse » en 404 mais appli du portail reconnue, n° de portail lu sur la racine, voitures lues (Helmering, Gerhards)', r);
 }
 
+console.log('\n=== RELEVÉ DE NUIT (30/11) : TROIS VOIES EN PARALLÈLE, JAMAIS DEUX SUR LE MÊME SITE ===\n');
+{
+  const schl = await import('../worker/dealerStockScheduler');
+  // 12 vitrines sur 5 sites (dont une vitrine 2 sur un site déjà pris) : chaque traitement dure 30 à 70 ms.
+  const items = [['a', null], ['a', null], ['b', null], ['b', 'a'], ['c', null], ['c', null], ['d', null], ['d', null], ['e', null], ['a', null], ['b', null], ['e', 'd']]
+    .map(([h, h2], i) => ({ i, keys: [h as string, h2].filter((x): x is string => !!x) }));
+  const active = new Map<string, number>();
+  let maxConc = 0, conc = 0, clash = false;
+  const done: number[] = [];
+  const t0 = Date.now();
+  await schl.runInLanes(items, (t) => t.keys, 3, async (t) => {
+    conc++; maxConc = Math.max(maxConc, conc);
+    for (const k of t.keys) { if (active.get(k)) clash = true; active.set(k, (active.get(k) ?? 0) + 1); }
+    await new Promise((r) => setTimeout(r, 30 + (t.i % 5) * 10));
+    for (const k of t.keys) active.set(k, (active.get(k) ?? 1) - 1);
+    conc--; done.push(t.i);
+  }, 5);
+  const ms = Date.now() - t0;
+  ok(!clash && maxConc <= 3 && maxConc >= 2 && done.length === 12 && new Set(done).size === 12 && ms < 12 * 50,
+    'voies parallèles : les 12 relevés faits, jamais deux sur un même site (vitrine 2 comprise), 3 au plus en même temps, plus vite qu\'une seule file', { clash, maxConc, ms, done });
+}
+
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

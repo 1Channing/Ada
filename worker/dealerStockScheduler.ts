@@ -24,6 +24,8 @@ const RUN_HOUR_PARIS = 1;
 const STALE_DAYS = 6;
 /** Relevés lus pour savoir qui est dû : 15 jours (hebdomadaires, filet de 8 jours, avertissement Zyte du dernier succès). */
 const RUNS_WINDOW_DAYS = 15;
+/** VOIES PARALLÈLES (30/11, décision Channing, option 1) : relevés de nuit en même temps sur des sites DIFFÉRENTS. */
+const NIGHT_LANES = 3;
 let running = false;
 let lastDay = '';
 
@@ -38,7 +40,7 @@ const parisHour = () => {
 const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
 type Run = { contact_id: string; started_at: string; status: string; warnings: string[] | null };
-type Contact = { id: string; name: string; website: string | null; stock_frequency?: string | null };
+type Contact = { id: string; name: string; website: string | null; website2?: string | null; stock_frequency?: string | null };
 
 /** Nuit (0 à 6) d'une vitrine hebdomadaire : empreinte stable de son identifiant (FNV-1a 32 bits, bien mélangée). */
 export function weeklySlot(id: string): number {
@@ -49,6 +51,27 @@ export function weeklySlot(id: string): number {
 /** Rang (0 à 6) d'un jour « AAAA-MM-JJ » dans la semaine, le même d'une semaine à l'autre. */
 export const weekdayIndex = (day: string): number => Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000) % 7;
 
+/** VOIES PARALLÈLES (30/11, Channing : « je suis tes recommandations ») : jusqu'à `lanes` traitements en même temps, mais
+ *  JAMAIS deux sur une même clé (l'hôte de la vitrine et celui de la vitrine 2) : la règle des 350 ms par site tient, et les
+ *  fiches détail d'un site ne sont jamais lues en parallèle. Une voie sans élément libre attend qu'une autre se libère.
+ *  Le passage de nuit durait ≈ 6 h en une seule file (29-30/11 : 506 relevés, 00 h 02 → 05 h 53 UTC). */
+export async function runInLanes<T>(items: T[], keysOf: (t: T) => string[], lanes: number, fn: (t: T) => Promise<void>, pauseMs = 500): Promise<void> {
+  const queue = [...items];
+  const busy = new Set<string>();
+  const lane = async (): Promise<void> => {
+    while (queue.length) {
+      const i = queue.findIndex((t) => keysOf(t).every((k) => !busy.has(k)));
+      if (i < 0) { await new Promise((r) => setTimeout(r, pauseMs)); continue; }
+      const [t] = queue.splice(i, 1);
+      const keys = keysOf(t);
+      for (const k of keys) busy.add(k);
+      try { await fn(t); } finally { for (const k of keys) busy.delete(k); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, lanes) }, lane));
+}
+const hostKey = (u: string | null | undefined): string | null => { try { return u ? new URL(u).hostname.toLowerCase().replace(/^www\./, '') : null; } catch { return null; } };
+
 export async function runWeeklyDealerStocks(force = false): Promise<void> {
   if (running) return;
   running = true;
@@ -58,9 +81,9 @@ export async function runWeeklyDealerStocks(force = false): Promise<void> {
     // L'ancien `.limit(2000)` rendait 1 000 fiches : au-delà (concessions Suzuki d'Europe, plus de 2 000 vitrines), les
     // suivantes n'auraient jamais été relevées ; le `.limit(5000)` des relevés n'en rendait que deux nuits.
     // Colonne stock_frequency absente tant que le SQL du 03/11 n'est pas collé : tout le monde en quotidien.
-    const first = await pageAll<Contact>((from, to) => sb.from('network_contacts').select('id,name,website,stock_frequency').not('website', 'is', null).order('id').range(from, to), 50_000);
+    const first = await pageAll<Contact>((from, to) => sb.from('network_contacts').select('id,name,website,website2,stock_frequency').not('website', 'is', null).order('id').range(from, to), 50_000);
     const contacts = first.error && /stock_frequency/.test(first.error.message)
-      ? (await pageAll<Contact>((from, to) => sb.from('network_contacts').select('id,name,website').not('website', 'is', null).order('id').range(from, to), 50_000)).data
+      ? (await pageAll<Contact>((from, to) => sb.from('network_contacts').select('id,name,website,website2').not('website', 'is', null).order('id').range(from, to), 50_000)).data
       : first.data;
     if (first.error && !/stock_frequency/.test(first.error.message)) console.warn(`[DEALER_STOCK_WEEKLY] fiches lues en partie (${contacts.length}) : ${first.error.message}`);
     const since = new Date(Date.now() - RUNS_WINDOW_DAYS * 86_400_000).toISOString();
@@ -106,7 +129,8 @@ export async function runWeeklyDealerStocks(force = false): Promise<void> {
     if (due.length === 0) { console.warn(`[DEALER_STOCK_WEEKLY] rien à relever${skipped.length ? ` · ignorés : ${skipped.join(', ')}` : ''}`); return; }
     console.warn(`[DEALER_STOCK_WEEKLY] ${due.length} concession(s) à relever : ${due.map((c) => c.name).join(', ')}${skipped.length ? ` · ignorés : ${skipped.join(', ')}` : ''}`);
     let ok = 0, ko = 0;
-    for (const c of due) {
+    const t0 = Date.now();
+    await runInLanes(due, (c) => [hostKey(c.website), hostKey(c.website2)].filter((k): k is string => !!k), NIGHT_LANES, async (c) => {
       try {
         const s = await runDealerStock(c.id, c.website!, 'ADA (nuit)');
         ok++;
@@ -115,8 +139,8 @@ export async function runWeeklyDealerStocks(force = false): Promise<void> {
         ko++;
         console.warn(`[DEALER_STOCK_WEEKLY] ${c.name} : échec — ${e instanceof Error ? e.message : String(e)}`);
       }
-    }
-    console.warn(`[DEALER_STOCK_WEEKLY] terminé : ${ok} relevé(s), ${ko} échec(s)`);
+    });
+    console.warn(`[DEALER_STOCK_WEEKLY] terminé : ${ok} relevé(s), ${ko} échec(s) en ${Math.round((Date.now() - t0) / 60_000)} min (${NIGHT_LANES} voies, jamais deux sur le même site)`);
   } finally { running = false; }
 }
 
