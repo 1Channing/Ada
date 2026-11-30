@@ -44,8 +44,9 @@ export const PURCHASE_INVOICE_SCHEMA: Record<string, unknown> = {
     customer_name: nullable('string'),
     invoice_number: nullable('string'), invoice_date: nullable('string'), due_date: nullable('string'), currency: nullable('string'),
     amount_ht: nullable('number'), amount_vat: nullable('number'), amount_ttc: nullable('number'), vat_rate: nullable('number'),
-    vat_regime: { type: ['string', 'null'], enum: ['normal', 'marge', 'intra', 'export', 'autoliquidation', 'hors_champ', null] },
-    category: { type: ['string', 'null'], enum: [...PURCHASE_CATEGORIES, null] },
+    // Énumération à valeur vide : « anyOf » (l'API refuse un enum mêlé à type ['string','null'], constat 30/11 en prod).
+    vat_regime: { anyOf: [{ type: 'string', enum: ['normal', 'marge', 'intra', 'export', 'autoliquidation', 'hors_champ'] }, { type: 'null' }] },
+    category: { anyOf: [{ type: 'string', enum: [...PURCHASE_CATEGORIES] }, { type: 'null' }] },
     vin: nullable('string'), plate: nullable('string'), vehicle_label: nullable('string'), description: nullable('string'),
     is_invoice: { type: 'boolean' }, is_credit_note: { type: 'boolean' },
     confidence: { type: 'string', enum: ['haute', 'moyenne', 'basse'] }, remarks: nullable('string'),
