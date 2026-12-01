@@ -33,8 +33,8 @@ import { powerFromText } from '../src/lib/powerText';
 import { pageAll } from '../src/lib/pageAll';
 import { fuelFamily, gearboxFamily } from '../src/lib/vehicleFamilies';
 
-export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms' | 'avaggw' | 'pxcamm' | 'redsuzuki' | 'infomotori' | 'vcardauto' | 'kaiscars' | 'bdtcards' | 'rsausedcar' | 'initialdatafi' | 'bytbilap' | 'suzukide';
-const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms', 'avaggw', 'pxcamm', 'redsuzuki', 'infomotori', 'vcardauto', 'kaiscars', 'bdtcards', 'rsausedcar', 'initialdatafi', 'bytbilap', 'suzukide'];
+export type DealerProvider = 'estorik' | 'dvnl' | 'dvapi' | 'datamotive' | 'dmapi' | 'autodata' | 'listerpage' | 'cmsms' | 'cartelcaw' | 'dtcvm' | 'carcards' | 'autrado' | 'carzilla' | 'hexon' | 'kamux' | 'openflex' | 'autopolis' | 'webspark' | 'catalogpager' | 'flexicar' | 'interstrip' | 'shopware' | 'wpcarsync' | 'divivoertuig' | 'carwp' | 'regeljelease' | 'vgrf' | 'yooflex' | 'dutchvans' | 'vehiclelistapi' | 'rswusato' | 'eveho' | 'jetlisting' | 'gatsbyvehicles' | 'autopalace' | 'autosphere' | 'carsearchwp' | 'stocklisting' | 'sfxlisting' | 'infinit' | 'acaicms' | 'carmarketb2c' | 'audaris' | 'kleynvans' | 'ocasionplus' | 'autralis' | 'carlution' | 'cfdnext' | 'dasweltauto' | 'pewneauto' | 'vwgmarket' | 'bmwused' | 'kiaosp' | 'pappas' | 'jpauto' | 'fwcars' | 'mbmauto' | 'dunaauto' | 'schiller' | 'petranyi' | 'leierauto' | 'skodastock' | 'kiaihned' | 'autobazareu' | 'hedin' | 'kiaused' | 'todosjazdene' | 'cardveicolo' | 'youcan' | 'ibilista' | 'nuxtvehicles' | 'autoit' | 'occasionload' | 'easysite' | 'productfilter' | 'carsgrid' | 'nextcars' | 'carclicked' | 'sucars' | 'bilinfo' | 'attityde' | 'fluidcards' | 'datavehicle' | 'jetbrugte' | 'bilinfolist' | 'caritem' | 'suzukinl' | 'allwheels' | 'jetcards' | 'tcresults' | 'vehicleresult' | 'datacar' | 'pagepreview' | 'sdatacars' | 'fwpcatalog' | 'carspecs' | 'bee2link' | 'ponukacms' | 'avaggw' | 'pxcamm' | 'redsuzuki' | 'infomotori' | 'vcardauto' | 'kaiscars' | 'bdtcards' | 'rsausedcar' | 'initialdatafi' | 'bytbilap' | 'suzukide' | 'bytbilhandlare';
+const PROVIDERS_KNOWN: DealerProvider[] = ['estorik', 'dvnl', 'dvapi', 'datamotive', 'dmapi', 'autodata', 'listerpage', 'cmsms', 'cartelcaw', 'dtcvm', 'carcards', 'autrado', 'carzilla', 'hexon', 'kamux', 'openflex', 'autopolis', 'webspark', 'catalogpager', 'flexicar', 'interstrip', 'shopware', 'wpcarsync', 'divivoertuig', 'carwp', 'regeljelease', 'vgrf', 'yooflex', 'dutchvans', 'vehiclelistapi', 'rswusato', 'eveho', 'jetlisting', 'gatsbyvehicles', 'autopalace', 'autosphere', 'carsearchwp', 'stocklisting', 'sfxlisting', 'infinit', 'acaicms', 'carmarketb2c', 'audaris', 'kleynvans', 'ocasionplus', 'autralis', 'carlution', 'cfdnext', 'dasweltauto', 'pewneauto', 'vwgmarket', 'bmwused', 'kiaosp', 'pappas', 'jpauto', 'fwcars', 'mbmauto', 'dunaauto', 'schiller', 'petranyi', 'leierauto', 'skodastock', 'kiaihned', 'autobazareu', 'hedin', 'kiaused', 'todosjazdene', 'cardveicolo', 'youcan', 'ibilista', 'nuxtvehicles', 'autoit', 'occasionload', 'easysite', 'productfilter', 'carsgrid', 'nextcars', 'carclicked', 'sucars', 'bilinfo', 'attityde', 'fluidcards', 'datavehicle', 'jetbrugte', 'bilinfolist', 'caritem', 'suzukinl', 'allwheels', 'jetcards', 'tcresults', 'vehicleresult', 'datacar', 'pagepreview', 'sdatacars', 'fwpcatalog', 'carspecs', 'bee2link', 'ponukacms', 'avaggw', 'pxcamm', 'redsuzuki', 'infomotori', 'vcardauto', 'kaiscars', 'bdtcards', 'rsausedcar', 'initialdatafi', 'bytbilap', 'suzukide', 'bytbilhandlare'];
 
 /**
  * BOÎTE À APPRENDRE (01/10, demande Channing) : une vitrine inconnue n'est
@@ -429,6 +429,9 @@ export function detectDealerProvider(html: string): DealerProvider | null {
   if (/triggerfish-bytbil-accesspaket/.test(html) && /"apiUrl":"https?:[^"]+accesspackage\/v1"/.test(html)) return 'bytbilap';
   // suzukide (Suzuki Allemagne, 30/11) : portail de concession « haendler.suzuki.de » (appli Vue, voitures par l'API du domaine).
   if (/SuzukiPROBold\.woff/.test(html) && /haendler\.suzuki\.de/.test(html) && /<div id="app"/.test(html)) return 'suzukide';
+  // bytbilhandlare (Bytbil.com, SE, 01/12) : page concessionnaire de la place de marché — compteur « N fordon », cartes
+  // « car-list-header », pages « ?DealerIds%5B0%5D=<n°>&…&Page=N ».
+  if (/<span class="number"><strong>[\d\s\u00a0]+<\/strong> fordon<\/span>/.test(html) && /class="uk-text-truncate car-list-header/.test(html) && /DealerIds%5B0%5D=\d+/.test(html)) return 'bytbilhandlare';
   // allwheels (Houman, BE, 27/11) : extension WordPress « All Wheels », cartes « aw-vehicle » rendues dans la page.
   if (/<div class="aw-vehicle">/.test(html) && /class="aw-vehicle-meta"/.test(html)) return 'allwheels';
   // suzukinl (concessions Suzuki NL, 27/11) : page « occasions » d'une concession sur suzuki.nl (composant « Occasion », API publique).
@@ -5461,6 +5464,117 @@ async function scrapeSuzukiDe(url: string): Promise<DealerStockResult> {
   if (declared != null && out.length < declared) warnings.push(`${out.length} véhicule(s) lu(s) pour ${declared} annoncé(s)`);
   return { provider: 'suzukide', total: declared ?? out.length, declared, vehicles: out, pages, warnings };
 }
+// ── bytbilhandlare (Suède, 01/12, Channing : « apprends les vitrines en Suède, j'ai l'impression qu'on ne les apprend
+//    pas ») : 32 des 41 concessions suédoises de la Carte n'étaient jamais lues. Leur site charge le stock chez
+//    « <nom>.accesspaket.bytbilcms.com » (robots.txt : « Disallow: / », jamais lu) ou sur une plateforme sans lecteur
+//    (Swapi, Wayke, Frontspace, Nextlease…). Le MÊME stock est publié par la concession sur sa page Bytbil.com
+//    « www.bytbil.com/handlare/<nom>-<n°> » (robots.txt de bytbil.com : /handlare et les annonces autorisés ; /api/, /car/
+//    interdits, jamais appelés), rendue côté serveur : « <strong>102</strong> fordon », 24 cartes par page, pages
+//    « ?DealerIds%5B0%5D=<n°>&…&Page=N » (lien du site réutilisé). Carte : titre « Peugeot 308 1.6 BlueHDi 120hk Automat… »,
+//    « 2017 | 12 504 mil | VÄSTERÅS » (mil suédois = 10 km ; lieu = agence), prix TTC « 109 900 kr » (puis « … kr exkl.
+//    moms » : HT, ignoré), ancienneté de l'annonce (« Igår », « 3 dagar », « 2 veckor »). Les offres de LEASING
+//    (« Operationell leasing », « Privatleasing 7 559 kr/mån ») ne sont pas du stock à vendre : écartées — leur mensualité
+//    passerait pour un prix. Boîte et énergie : lues dans le titre seulement quand il les dit (« Automat », « DSG »,
+//    « Plug-in Hybrid », « 77.4 kWh », « xDrive20d »…), sinon inconnues. 0 mil = neuve ; « transportbil » = utilitaire.
+const bytbilDecode = (s: string) => htmlText(s.replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16))));
+/** Boîte dite dans un titre suédois : « Automat », « Aut », « Manuell », sinon les sigles connus (DSG, DCT, CVT, PHEV…). */
+export function seTitleGearbox(title: string): string | null {
+  if (/\b(automat|automatisk|aut)\b/i.test(title)) return 'Automatique';
+  if (/\bmanuell\b/i.test(title)) return 'Manuelle';
+  return gearboxOfVersion(title);
+}
+/** Énergie dite dans un titre (libellés suédois, comme le lecteur bytbilap) : rechargeable, électrique, hybride, diesel,
+ *  essence — dans cet ordre (une rechargeable dit aussi « Hybrid » et ses kWh) ; rien de sûr → null. */
+export function seTitleFuel(title: string): string | null {
+  const t = ` ${title} `;
+  if (/\b(plug-?in|phev|laddhybrid|e-?hybrid)\b/i.test(t)) return 'Laddhybrid';
+  if (/\d\s?kwh\b/i.test(t) || /\b(elbil|ev\d?|bev|e-?tron|electric|elektrisk|id\.\s?\d)\b/i.test(t)) return 'El';
+  if (/\b(hybrid|hev|mhev|elhybrid)\b/i.test(t)) return 'Hybrid';
+  if (/\b(diesel|tdi|dci|cdi|crdi|hdi|bluehdi|tdci|d-?4d|multijet|jtdm?|\d{2,3}d|[xs]drive\d{2}d|d[2-5])\b/i.test(t)) return 'Diesel';
+  if (/\b(bensin|e?tsi|tfsi|tce|puretech|t-?gdi|thp|multiair|boosterjet|ecoboost|vti|mpi|fsi)\b/i.test(t)) return 'Bensin';
+  return null;
+}
+/** Ancienneté d'une annonce Bytbil (« Idag », « Igår », « 3 dagar », « 1 vecka », « 2 veckor », « 1 månad », « 5 timmar »)
+ *  → date de mise en ligne, au jour près (minuit UTC). Libellé inconnu → null. */
+export function bytbilAgeDate(label: string, now = Date.now()): string | null {
+  const t = label.trim().toLowerCase();
+  let days: number | null = null;
+  if (/^idag\b/.test(t) || /^\d+\s*(min|minut|minuter|timme|timmar)\b/.test(t)) days = 0;
+  else if (/^igår/.test(t)) days = 1;
+  else {
+    const m = t.match(/^(\d+)\s*(dagar|dag|veckor|vecka|månader|månad|år)/);
+    if (m) days = Number(m[1]) * ({ dag: 1, dagar: 1, vecka: 7, veckor: 7, månad: 30, månader: 30, år: 365 } as Record<string, number>)[m[2]];
+  }
+  if (days == null) return null;
+  const d = new Date(now - days * 86_400_000);
+  d.setUTCHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+/** Cartes d'une page concessionnaire Bytbil.com. `leasing` : offres de leasing écartées sur cette page. */
+export function parseBytbilHandlare(html: string, now = Date.now()): { vehicles: DealerVehicle[]; leasing: number } {
+  const vehicles: DealerVehicle[] = [];
+  let leasing = 0;
+  for (const part of html.split('<li class="result-list-item').slice(1)) {
+    const id = part.match(/data-model-id="(\d+)"/)?.[1];
+    const a = part.match(/<h3 class="uk-text-truncate car-list-header hidden-small-and-below">\s*<a href="([^"]+)">([\s\S]*?)<\/a>/)
+      ?? part.match(/<h3 class="uk-text-truncate car-list-header[^"]*">\s*<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+    if (!id || !a) continue;
+    const title = bytbilDecode(a[2]);
+    const info = bytbilDecode(part.match(/<p class="uk-text-truncate">([\s\S]*?)<\/p>/)?.[1] ?? '').split('|').map((x) => x.trim());
+    const priceText = bytbilDecode(part.match(/<span class="price-container">([\s\S]*?)<\/span>\s*<\/div>/)?.[1] ?? '');
+    if (/leasing|\/\s*mån|per månad/i.test(`${title} ${priceText}`)) { leasing++; continue; }
+    const price = priceOrNull(num(priceText.match(/(\d[\d\s\u00a0]*)\s*kr\b/)?.[1]?.replace(/[\s\u00a0]/g, '')));
+    const year = num(info.find((x) => /^(19|20)\d{2}$/.test(x)));
+    const milTxt = info.find((x) => /\bmil$/i.test(x));
+    const mil = milTxt != null ? num(milTxt.replace(/[^\d]/g, '')) : null;
+    const km = mil != null ? mil * 10 : null;
+    const place = info.find((x) => x && !/^(19|20)\d{2}$/.test(x) && !/\bmil$/i.test(x)) ?? null;
+    const age = bytbilDecode(part.match(/<p class="hidden-small-and-below">\s*([^<]*?)\s*<\/p>/)?.[1] ?? '');
+    const img = part.match(/background-image:\s*url\(([^)]+)\)/)?.[1] ?? null;
+    const { brand, model } = splitTitle(title);
+    const fuel = seTitleFuel(title);
+    vehicles.push({
+      external_id: id, url: new URL(a[1], 'https://www.bytbil.com').toString(), title, brand, model,
+      price, currency: 'SEK', km, year, fuel, gearbox: seTitleGearbox(title) ?? (fuel === 'El' ? 'Automatique' : null), // électrique : sans boîte manuelle
+      plate: null, vin: null, body: km === 0 ? 'neuve' : /\/transportbil-/.test(a[1]) ? 'utilitaire' : null,
+      image: img, listed_at: age ? bytbilAgeDate(age, now) : null, status: price == null ? 'price_on_request' : null,
+      power_ch: powerFromText(title), location: place ? place.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, sp: string, c: string) => sp + c.toUpperCase()) : null,
+    });
+  }
+  return { vehicles, leasing };
+}
+async function scrapeBytbilHandlare(url: string, firstHtml: string, onProgress?: StockProgress): Promise<DealerStockResult> {
+  const declared = num(firstHtml.match(/<span class="number"><strong>([\d\s\u00a0]+)<\/strong> fordon<\/span>/)?.[1]?.replace(/[\s\u00a0]/g, ''));
+  const out: DealerVehicle[] = [];
+  const seen = new Set<string>();
+  let leasing = 0;
+  const add = (html: string) => {
+    const r = parseBytbilHandlare(html);
+    leasing += r.leasing;
+    let n = 0;
+    for (const v of r.vehicles) if (!seen.has(v.external_id)) { seen.add(v.external_id); out.push(v); n++; }
+    return n + r.leasing;
+  };
+  const warnings: string[] = [];
+  let pages = 1;
+  const perPage = add(firstHtml);
+  // Lien de page du site lui-même (« …?DealerIds%5B0%5D=3408&…&Page=2… ») : on n'y change que le numéro.
+  const pager = unesc(firstHtml.match(/href="(\/handlare\/[^"?]+\?[^"]*DealerIds%5B0%5D=\d+[^"]*Page=\d+[^"]*)"/)?.[1] ?? '');
+  const lastPage = declared != null && perPage > 0 ? Math.min(MAX_PAGES, Math.ceil(declared / 24)) : 1;
+  if (lastPage > 1 && !pager) warnings.push('lien de page introuvable : première page seulement');
+  for (let p = 2; pager && p <= lastPage; p++) {
+    await sleep(SITE_DELAY_MS);
+    const r = await getTextPatient(new URL(pager.replace(/([?&]Page=)\d+/, `$1${p}`), 'https://www.bytbil.com').toString());
+    if (r.status !== 200) { warnings.push(`page ${p} : HTTP ${r.status}`); break; }
+    if (add(r.text) === 0) break;
+    pages = p;
+    onProgress?.(pages, out.length, lastPage);
+  }
+  if (leasing) warnings.push(`${leasing} offre(s) de leasing écartée(s) (mensualité, pas un prix de vente)`);
+  const forSale = declared != null ? declared - leasing : null;
+  if (forSale != null && out.length < forSale) warnings.push(`${out.length} véhicule(s) lu(s) pour ${forSale} annoncé(s)`);
+  return { provider: 'bytbilhandlare', total: out.length, declared: forSale, vehicles: out, pages, warnings };
+}
 // ── suzukinl (concessions Suzuki des Pays-Bas, 27/11) : la page « occasions » d'une concession sur suzuki.nl
 //    (« /auto/dealers/<n°>/<nom>/occasions/ ») porte un composant « Occasion » avec l'adresse de l'API publique de Suzuki
 //    (data-prop-occasion-api-url, POST JSON sans clé ni jeton) et le n° de la concession (data-prop-dealer). Corps :
@@ -9501,6 +9615,7 @@ export async function fetchDealerStock(url: string, onProgress?: StockProgress):
   if (provider === 'bee2link') return scrapeBee2link(url, first.text);
   if (provider === 'ponukacms') return scrapePonukaCms(url, first.text);
   if (provider === 'avaggw') return scrapeAvagGw(url, first.text);
+  if (provider === 'bytbilhandlare') return scrapeBytbilHandlare(url, first.text, onProgress);
   if (provider === 'redsuzuki') return scrapeRedSuzuki(url, first.text);
   if (provider === 'infomotori') return scrapeInfomotori(url, first.text);
   if (provider === 'vcardauto') return scrapeVcardAuto(url, first.text);

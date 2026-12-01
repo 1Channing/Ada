@@ -1720,6 +1720,59 @@ console.log('\n=== SUÈDE (30/11) : BYTBIL « ACCESSPAKET » (bytbilap), TOUT LE
   ok(b2.vehicles.length === 0 && b2.warnings.some((w) => /robots\.txt interdit tout/.test(w)), 'Bytbil : API hébergée chez bytbilcms.com non lue (robots.txt interdit tout)', b2.warnings);
 }
 
+console.log('\n=== SUÈDE (01/12) : PAGE CONCESSIONNAIRE BYTBIL.COM (bytbilhandlare), 24 PAR PAGE, LEASING ÉCARTÉ, MIL × 10 ===\n');
+{
+  const dsb = await import('../worker/dealerStock');
+  const sep = ' <span class="vertical-divider">|</span> ';
+  const main = (p: string) => `<span class="car-price-details"> <span class="car-price-main"> ${p} </span> </span>`;
+  const card = (id: number, title: string, info: string, price: string, age: string, kind = 'personbil') => `<li class="result-list-item uk-panel uk-panel-box border-lightgray background-white"> <div class="uk-grid js-link uk-flex-row-reverse" data-model-id="${id}"> <!-- ListView --> <div class="uk-width-1-1 hidden-medium-and-above"> <h3 class="uk-text-truncate car-list-header"> <a class="js-link-target" href="/vastmanlands-lan/${kind}-x-4242-${id}">${title}</a> </h3> </div> <p class="published-date hidden-medium-and-above"> ${age} </p> <div class="description"> <div class="uk-grid"> <div class="uk-width-medium-3-4"> <h3 class="uk-text-truncate car-list-header hidden-small-and-below"> <a href="/vastmanlands-lan/${kind}-x-4242-${id}">${title}</a> </h3> <p class="uk-text-truncate"> ${info} </p> </div> <div class="uk-width-medium-1-4 uk-text-right"> <p class="hidden-small-and-below"> ${age} </p> </div> </div> <div class="uk-grid uk-position-bottom"> <div class="uk-width-1-1 uk-width-medium-2-4"> <span class="price-container"> ${price} </span> </div> </div> </div> <div class="car-image-wrapper"> <div class="car-image has-image" style="background-image: url(https://pro.bbcdn.test/${id}?rule=legacy-main)"></div> </div> </div> </li>`;
+  const vas = (y: number, mil: string) => `${y}${sep}${mil} mil${sep}V&#xC4;STER&#xC5;S`;
+  const page = (n: string, cards: string[]) => `<div class="result-count-label"> <span class="uk-hidden-small">S&#xF6;kresultat: </span> <span class="number"><strong>${n}</strong> fordon</span> <span class="uk-hidden-small"> (Visar 1 - 24)</span> </div> <ul class="result-list uk-padding-remove">${cards.join('')}</ul>
+    <ul class="uk-pagination">${[1, 2].map((k) => `<li><a href="/handlare/test-bil-ab-4242?DealerIds%5B0%5D=4242&amp;OnlyNew=False&amp;Page=${k}&amp;IgnoreSortFiltering=False">${k}</a></li>`).join('')}</ul>`;
+  const first = [
+    card(1001, 'Peugeot 308 1.6 BlueHDi 120hk Automat Allure/Drag/Mv&#xE4;rmare', vas(2017, '12&#xA0;504'), main('109&#xA0;900 kr'), 'Ig&#xE5;r'),
+    card(1002, 'Audi Q7 50 TDI quattro 7-Sits TipTronic S-line', vas(2021, '12&#xA0;288'), `${main('639&#xA0;000 kr')} <span class="car-price-vat">511&#xA0;200 kr exkl. moms</span>`, '3 dagar'),
+    card(1003, 'Kia EV6 77.4 kWh RWD 228hk Pluspaket!', vas(2023, '6&#xA0;162'), main('368&#xA0;900 kr'), '2 veckor'),
+    card(1004, 'Kia Ceed SW Plug-in Hybrid DCT Advance Plus', vas(2024, '5&#xA0;804'), main('279&#xA0;900 kr'), '1 vecka'),
+    card(1005, 'Peugeot e-Partner L2  50 kWh Operationell leasing', vas(2026, '0'), main('7&#xA0;559 kr'), '3 veckor', 'transportbil'),
+    card(1006, 'Peugeot e-Partner L2  50 kWh', vas(2026, '0'), main('Privatleasing 7&#xA0;559 kr/m&#xE5;n'), '3 veckor', 'transportbil'),
+    card(1007, 'Peugeot Partner L2 130HK Automat', vas(2025, '0'), main('284&#xA0;800 kr'), '4 veckor', 'transportbil'),
+    card(1008, 'Volkswagen Transporter 2.0 TDI 150hk Manuell', vas(2019, '15&#xA0;000'), main('Ring f&#xF6;r pris'), 'Idag', 'transportbil'),
+    ...Array.from({ length: 16 }, (_, i) => card(1100 + i, `Suzuki Swift 1.2 Dualjet ${i}`, vas(2020, '3&#xA0;000'), main('139&#xA0;900 kr'), '5 dagar')),
+  ];
+  const url = 'https://www.bytbil.com/handlare/test-bil-ab-4242';
+  pages[url] = page('27', first);
+  pages['https://www.bytbil.com/handlare/test-bil-ab-4242?DealerIds%5B0%5D=4242&OnlyNew=False&Page=2&IgnoreSortFiltering=False'] = page('27', [
+    card(1201, 'Suzuki Vitara 1.4 Boosterjet Hybrid AllGrip', vas(2022, '4&#xA0;963'), main('244&#xA0;900 kr'), '1 m&#xE5;nad'),
+    card(1202, 'Volvo XC60 D4 AWD Momentum', vas(2018, '11&#xA0;000'), main('229&#xA0;000 kr'), '6 dagar'),
+    card(1203, 'Skoda Octavia 1.0 eTSI DSG', vas(2021, '7&#xA0;000'), main('199&#xA0;000 kr'), '5 timmar')]);
+  ok(dsb.detectDealerProvider(pages[url]) === 'bytbilhandlare', 'Bytbil.com : page concessionnaire (« N fordon », cartes, pages « DealerIds%5B0%5D ») reconnue (bytbilhandlare)');
+  const r = await dsb.fetchDealerStock(url);
+  const v = (id: number) => r.vehicles.find((x) => x.external_id === String(id));
+  const day = (n: number) => { const d = new Date(Date.now() - n * 86_400_000); d.setUTCHours(0, 0, 0, 0); return d.toISOString(); };
+  ok(r.provider === 'bytbilhandlare' && r.vehicles.length === 25 && r.declared === 25 && r.pages === 2 && r.warnings.some((w) => /2 offre\(s\) de leasing écartée\(s\)/.test(w)) && !r.warnings.some((w) => /lu\(s\) pour/.test(w)),
+    'Bytbil.com : 27 annonces dont 2 de leasing écartées → 25 voitures sur 2 pages, toutes lues', [r.vehicles.length, r.declared, r.pages, r.warnings]);
+  const p308 = v(1001), q7 = v(1002), ev6 = v(1003), ceed = v(1004), partner = v(1007), vw = v(1008);
+  ok(p308?.brand === 'Peugeot' && p308.model === '308' && p308.price === 109900 && p308.currency === 'SEK' && p308.km === 125040 && p308.year === 2017 && p308.fuel === 'Diesel'
+    && p308.gearbox === 'Automatique' && p308.power_ch === 120 && p308.location === 'Västerås' && p308.listed_at === day(1)
+    && p308.url === 'https://www.bytbil.com/vastmanlands-lan/personbil-x-4242-1001' && p308.image === 'https://pro.bbcdn.test/1001?rule=legacy-main' && p308.title === 'Peugeot 308 1.6 BlueHDi 120hk Automat Allure/Drag/Mvärmare',
+    'Bytbil.com : carte complète — 12 504 mil → 125 040 km, prix TTC en couronnes, diesel et boîte lus dans le titre, 120 ch, agence, « Igår » = hier', p308);
+  ok(q7?.price === 639000 && q7.fuel === 'Diesel' && q7.gearbox === 'Automatique' && ev6?.fuel === 'El' && ev6.gearbox === 'Automatique' && ev6.power_ch === 228 && ev6.listed_at === day(14)
+    && ceed?.fuel === 'Laddhybrid' && ceed.gearbox === 'Automatique' && !v(1005) && !v(1006),
+    'Bytbil.com : prix TTC gardé (pas le « exkl. moms »), électrique = automatique, rechargeable avant hybride, offres de leasing absentes', [q7?.price, ev6?.gearbox, ceed?.fuel]);
+  ok(partner?.body === 'neuve' && partner.km === 0 && vw?.price === null && vw.status === 'price_on_request' && vw.body === 'utilitaire' && vw.gearbox === 'Manuelle' && vw.listed_at === day(0)
+    && v(1201)?.fuel === 'Hybrid' && v(1201)?.gearbox === null && v(1201)?.listed_at === day(30) && v(1202)?.fuel === 'Diesel' && v(1203)?.fuel === 'Bensin' && v(1203)?.gearbox === 'Automatique',
+    'Bytbil.com : 0 mil = neuve, prix absent = sur demande, utilitaire, hybride sans boîte dite, Volvo D4 diesel, eTSI DSG', [partner?.body, vw?.status, v(1201)?.gearbox]);
+  const now = Date.parse('2026-12-01T09:00:00Z');
+  ok(dsb.bytbilAgeDate('Idag', now) === '2026-12-01T00:00:00.000Z' && dsb.bytbilAgeDate('2 veckor', now) === '2026-11-17T00:00:00.000Z' && dsb.bytbilAgeDate('1 år', now) === '2025-12-01T00:00:00.000Z'
+    && dsb.bytbilAgeDate('5 timmar', now) === '2026-12-01T00:00:00.000Z' && dsb.bytbilAgeDate('nyligen', now) === null,
+    'Bytbil.com : ancienneté « Idag », « 2 veckor », « 1 år », « 5 timmar » → date au jour près ; libellé inconnu → rien');
+  ok(dsb.seTitleFuel('Kia Niro Elegance 1.6') === null && dsb.seTitleFuel('Volkswagen ID.4 Pro Performance') === 'El' && dsb.seTitleFuel('Toyota Yaris 1.5 Hybrid') === 'Hybrid' && dsb.seTitleFuel('BMW 320d Touring') === 'Diesel'
+    && dsb.seTitleFuel('Mercedes-Benz Vito 116 CDI') === 'Diesel' && dsb.seTitleFuel('Opel Corsa 1.2 Turbo') === null && dsb.seTitleGearbox('Volvo V60 T5 Aut') === 'Automatique'
+    && dsb.seTitleGearbox('Ford Focus 1.0 EcoBoost Manuell') === 'Manuelle' && dsb.seTitleGearbox('Volkswagen Golf 1.0 TSI') === null,
+    'Titres suédois : « Elegance » n\'est pas électrique, ID.4 électrique, 320d et CDI diesel, « Turbo » seul ne dit rien ; « Aut » / « Manuell » / rien');
+}
+
 console.log('\n=== ALLEMAGNE (30/11) : FAHRZEUGBÖRSE OFFICIELLE SUZUKI (suzukide), PORTAIL → N° DE CONCESSION → VOITURES PAR 12 ===\n');
 {
   const dsd = await import('../worker/dealerStock');
