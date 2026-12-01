@@ -39,7 +39,8 @@ export interface NetworkContact {
   margin: string;
   reliability: string;
   comment: string;
-  notes: string;
+  /** Absente (undefined) quand la fiche vient de la Carte, lue sans les notes (01/12) : les relire avant d'éditer. */
+  notes?: string;
   market_share: number | null;
   stock_total: number | null;
   /** Relevé automatique de la vitrine (03/11) : quotidien (défaut), hebdomadaire ou arrêté. Absent tant que le SQL du 03/11 n'est pas collé. */
@@ -100,12 +101,22 @@ export async function latestAgentThread(contactId: string): Promise<{ id: string
   return t ? { id: t.id, agent: t.agent } : null;
 }
 
-export async function loadNetwork(): Promise<{ contacts: NetworkContact[]; error: string | null }> {
+/** LA CARTE SANS LES NOTES (01/12, Channing : « fais le correctif que tu proposes ») : sur 2 300 fiches, les notes pèsent
+ *  0,94 Mo des 3,2 Mo lus à chaque ouverture ; la Carte les lit à l'ouverture d'une fiche (loadContactNotes). Colonnes = celles
+ *  de la table, sondées sur une ligne, moins « notes » : une colonne ajoutée plus tard suit toute seule. Une fiche lue ainsi a
+ *  `notes` undefined — jamais '' : une sauvegarde ne doit pas les effacer (startEdit relit les notes avant d'éditer). */
+export async function loadNetwork(opts?: { withoutNotes?: boolean }): Promise<{ contacts: NetworkContact[]; error: string | null }> {
+  let cols = '*';
+  if (opts?.withoutNotes) {
+    const probe = await sb.from('network_contacts').select('*').limit(1);
+    const keys = Object.keys(((probe.data ?? []) as Array<Record<string, unknown>>)[0] ?? {});
+    if (keys.includes('notes')) cols = keys.filter((k) => k !== 'notes').join(',');
+  }
   // PAR PAGES DE 1 000 (30/11) : PostgREST ne rend jamais plus de 1 000 lignes par requête, quel que soit `.limit()`.
   // L'ancien `.limit(5000)` aurait caché en silence les fiches au-delà de la 1 000ᵉ (ordre alphabétique) dès que la Carte
   // les dépasse (concessions Suzuki d'Europe : 676 fiches → plus de 2 000).
   const [{ data: c, error: e1 }, { data: m, error: e2 }] = await Promise.all([
-    pageAll<Omit<NetworkContact, 'models'>>((from, to) => sb.from('network_contacts').select('*').order('name').order('id').range(from, to), 20_000),
+    pageAll<Omit<NetworkContact, 'models'>>((from, to) => sb.from('network_contacts').select(cols).order('name').order('id').range(from, to), 20_000),
     pageAll<NetworkContactModel>((from, to) => sb.from('network_contact_models').select('*').order('id').range(from, to), 20_000),
   ]);
   if (e1) return { contacts: [], error: e1.message as string };
@@ -113,8 +124,48 @@ export async function loadNetwork(): Promise<{ contacts: NetworkContact[]; error
   const byContact = new Map<string, NetworkContactModel[]>();
   for (const row of models) (byContact.get(row.contact_id) ?? byContact.set(row.contact_id, []).get(row.contact_id)!).push(row);
   const contacts = capped(c, 20000, 'carte.contacts', 'La carte lit 20 000 contacts au plus : des contacts peuvent manquer.')
-    .map((row) => ({ ...row, models: (byContact.get(row.id) ?? []).sort((a, b) => (b.qty ?? 0) - (a.qty ?? 0) || a.brand.localeCompare(b.brand)) }));
+    .map((row) => ({ ...row, models: (byContact.get(row.id) ?? []).sort(byQtyThenBrand) }));
   return { contacts, error: e2 ? (e2.message as string) : null };
+}
+const byQtyThenBrand = (a: NetworkContactModel, b: NetworkContactModel) => (b.qty ?? 0) - (a.qty ?? 0) || a.brand.localeCompare(b.brand);
+
+/** QUELQUES FICHES relues (01/12) : après une action sur elles ou un changement reçu en temps réel, la Carte les remplace
+ *  dans sa liste au lieu de tout relire. Lignes complètes (notes comprises : la Carte les range à part). null si illisible. */
+export async function loadContactRows(ids: string[]): Promise<Array<Omit<NetworkContact, 'models'>> | null> {
+  const out: Array<Omit<NetworkContact, 'models'>> = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await pageAll<Omit<NetworkContact, 'models'>>((from, to) => sb.from('network_contacts').select('*').in('id', ids.slice(i, i + 100)).order('id').range(from, to), 1_000);
+    if (error) return null;
+    out.push(...(data ?? []));
+  }
+  return out;
+}
+
+/** Marques / modèles de quelques fiches (01/12), une entrée par fiche demandée (vide si elle n'en a plus). null si illisible. */
+export async function loadContactModels(contactIds: string[]): Promise<Map<string, NetworkContactModel[]> | null> {
+  const out = new Map<string, NetworkContactModel[]>(contactIds.map((id) => [id, []]));
+  for (let i = 0; i < contactIds.length; i += 100) {
+    const { data, error } = await pageAll<NetworkContactModel>((from, to) => sb.from('network_contact_models').select('*').in('contact_id', contactIds.slice(i, i + 100)).order('id').range(from, to), 20_000);
+    if (error) return null;
+    for (const row of data ?? []) out.get(row.contact_id)?.push(row);
+  }
+  for (const list of out.values()) list.sort(byQtyThenBrand);
+  return out;
+}
+
+/** TOUTES LES NOTES (01/12) : la Carte s'ouvre sans elles et les lit une fois, à la première recherche — la recherche
+ *  porte aussi sur les notes (groupe, adresse, acheteurs…). null si illisibles. */
+export async function loadAllNotes(): Promise<Map<string, string> | null> {
+  const { data, error } = await pageAll<{ id: string; notes: string | null }>((from, to) => sb.from('network_contacts').select('id, notes').order('id').range(from, to), 20_000);
+  if (error) return null;
+  return new Map((data ?? []).map((r) => [r.id, r.notes ?? '']));
+}
+
+/** Les notes d'une fiche lue sans elles (Carte, 01/12) : null si illisibles — alors on n'édite pas, pour ne rien effacer. */
+export async function loadContactNotes(id: string): Promise<string | null> {
+  const { data, error } = await sb.from('network_contacts').select('notes').eq('id', id).maybeSingle();
+  if (error || !data) return null;
+  return String((data as { notes?: string | null }).notes ?? '');
 }
 
 export type ContactInput = Omit<NetworkContact, 'id' | 'created_by' | 'created_at' | 'updated_at' | 'models'> & { id?: string };
@@ -183,20 +234,35 @@ export async function saveContactModels(contactId: string, models: Array<{ brand
   return null;
 }
 
-/** Abonnement temps réel — renvoie la fonction de désabonnement. */
-export function subscribeNetwork(onChange: () => void): () => void {
-  const ch = supabase.channel('network:live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'network_contacts' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'network_contact_models' }, onChange)
-    .subscribe();
+/** Un changement reçu en temps réel. La Carte ne s'en sert que pour SAVOIR quelle fiche a changé (id, contact_id) et la
+ *  relit : la ligne transmise peut être incomplète (texte long inchangé omis par la réplication, champs tronqués au-delà
+ *  de 1 Mo) — s'en servir comme fiche risquerait d'afficher, puis de réenregistrer, des interlocuteurs vides. */
+export interface NetworkChange { table: 'network_contacts' | 'network_contact_models'; eventType: 'INSERT' | 'UPDATE' | 'DELETE'; new: Record<string, unknown>; old: Record<string, unknown> }
+/** Abonnement temps réel — renvoie la fonction de désabonnement. 01/12 : l'événement est transmis, pour que la Carte mette
+ *  à jour la seule fiche concernée au lieu de tout relire (3,9 Mo à chaque relevé fini, ≈ 2,3 Go par nuit et par onglet).
+ *  Appel SANS événement = reconnexion après une coupure : des changements ont pu être manqués, l'appelant relit tout.
+ *  Nom de canal unique : deux abonnés (la Carte et les e-mails d'une fiche) ne partagent pas un canal que l'un fermerait. */
+export function subscribeNetwork(onChange: (e?: NetworkChange) => void): () => void {
+  const pass = (table: NetworkChange['table']) => (p: { eventType: string; new: unknown; old: unknown }) =>
+    onChange({ table, eventType: p.eventType as NetworkChange['eventType'], new: (p.new ?? {}) as Record<string, unknown>, old: (p.old ?? {}) as Record<string, unknown> });
+  let joined = false;
+  const ch = supabase.channel(`network:live:${Math.random().toString(36).slice(2, 10)}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'network_contacts' }, pass('network_contacts'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'network_contact_models' }, pass('network_contact_models'))
+    .subscribe((status) => {
+      if (status !== 'SUBSCRIBED') return;
+      if (joined) onChange();
+      joined = true;
+    });
   return () => { void supabase.removeChannel(ch); };
 }
 
-/** Un contact suit-il ce modèle (ou cette marque) ? Clés canoniques du MI. */
-export function contactMatchesQuery(c: NetworkContact, q: string): boolean {
+/** Un contact suit-il ce modèle (ou cette marque) ? Clés canoniques du MI. `notes` : celles de la fiche quand la liste a
+ *  été lue sans elles (Carte, 01/12). */
+export function contactMatchesQuery(c: NetworkContact, q: string, notes?: string): boolean {
   const k = canonKey(q);
   if (!k) return true;
-  const hay = canonKey(`${c.name} ${c.contact_name ?? ''} ${c.city ?? ''} ${c.vehicle_types} ${c.comment} ${c.notes}`);
+  const hay = canonKey(`${c.name} ${c.contact_name ?? ''} ${c.city ?? ''} ${c.vehicle_types} ${c.comment} ${notes ?? c.notes ?? ''}`);
   if (hay.includes(k)) return true;
   return c.models.some((m) => brandKey(m.brand).includes(brandKey(q)) && brandKey(q).length >= 2 || canonKey(`${m.brand} ${m.model}`).includes(k) || (m.model && canonKey(m.model).includes(k)));
 }

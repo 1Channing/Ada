@@ -79,17 +79,39 @@ export interface LatestStockRun {
    *  hors de la fenêtre du contact. */
   failed?: { at: string; error: string | null };
 }
+type RunRow = { contact_id: string; started_at: string; total: number | null; provider: string | null; status: string; error: string | null };
+const RUN_COLS = 'contact_id, started_at, total, provider, status, error';
 export async function listLatestStockRuns(): Promise<Map<string, LatestStockRun>> {
-  const map = new Map<string, LatestStockRun>();
   // 30/11 : neuf derniers jours, PAR PAGES — `.limit(3000)` rendait 1 000 lignes (plafond PostgREST), soit deux nuits de
   // relevés : une vitrine hebdomadaire relevée il y a trois jours paraissait jamais relevée.
   const since = new Date(Date.now() - 9 * 86_400_000).toISOString();
-  const { data, error } = await pageAll<{ contact_id: string; started_at: string; total: number | null; provider: string | null; status: string; error: string | null }>((from, to) => untyped.from('network_stock_runs')
-    .select('contact_id, started_at, total, provider, status, error').in('status', ['done', 'failed']).gte('started_at', since)
+  const { data, error } = await pageAll<RunRow>((from, to) => untyped.from('network_stock_runs')
+    .select(RUN_COLS).in('status', ['done', 'failed']).gte('started_at', since)
     .order('started_at', { ascending: false }).order('id', { ascending: false }).range(from, to), 30_000);
-  if (error) return map; // table absente : rien de relevé, l'affichage reste « déclaré »
+  if (error) return new Map(); // table absente : rien de relevé, l'affichage reste « déclaré »
+  return latestByContact((data ?? []) as RunRow[]);
+}
+
+/** Les derniers relevés de QUELQUES fiches (01/12) : la Carte relit ceux des fiches qui viennent de changer, au lieu des
+ *  neuf jours de toute la Carte (0,7 Mo). Une entrée absente = aucun relevé en neuf jours. null si illisible. */
+export async function listLatestStockRunsFor(contactIds: string[]): Promise<Map<string, LatestStockRun> | null> {
+  const since = new Date(Date.now() - 9 * 86_400_000).toISOString();
+  const rows: RunRow[] = [];
+  for (let i = 0; i < contactIds.length; i += 100) {
+    const { data, error } = await pageAll<RunRow>((from, to) => untyped.from('network_stock_runs')
+      .select(RUN_COLS).in('contact_id', contactIds.slice(i, i + 100)).in('status', ['done', 'failed']).gte('started_at', since)
+      .order('started_at', { ascending: false }).order('id', { ascending: false }).range(from, to), 30_000);
+    if (error) return null;
+    rows.push(...((data ?? []) as RunRow[])); // paquets de fiches distinctes : l'ordre par fiche est gardé
+  }
+  return latestByContact(rows);
+}
+
+/** Lignes du plus récent au plus ancien → dernier relevé réussi de chaque fiche, et l'échec s'il est plus récent. */
+function latestByContact(rows: RunRow[]): Map<string, LatestStockRun> {
+  const map = new Map<string, LatestStockRun>();
   const failedSeen = new Set<string>();
-  for (const r of (data ?? []) as Array<{ contact_id: string; started_at: string; total: number | null; provider: string | null; status: string; error: string | null }>) {
+  for (const r of rows) {
     if (r.status === 'failed') {
       // Un échec ne compte que s'il est plus récent que la dernière réussite (les lignes arrivent du plus récent au plus ancien).
       if (!map.has(r.contact_id) && !failedSeen.has(r.contact_id)) { failedSeen.add(r.contact_id); map.set(r.contact_id, { at: r.started_at, total: null, provider: null, failed: { at: r.started_at, error: r.error } }); }

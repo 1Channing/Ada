@@ -22,12 +22,13 @@ import { canSeeTab } from '../lib/appTabs';
 import { ShowcaseModal } from '../components/ShowcaseModal';
 import { GroupMailModal } from '../components/GroupMailModal';
 import { recipientOptions } from '../lib/network/recipients';
+import { mergeContacts, mergeNotes, patchFromRow, type ContactRow } from '../lib/network/liveContacts';
 import { listContactEmails } from '../services/dossierEmails';
-import { listLatestStockRuns, listRunningStockRuns, subscribeDealerScans, isDealerScanning, activeDealerScans, queueDealerScans, queuedDealerScans, cancelQueuedDealerScans, type LatestStockRun } from '../services/dealerStock';
+import { listLatestStockRuns, listLatestStockRunsFor, listRunningStockRuns, subscribeDealerScans, isDealerScanning, activeDealerScans, queueDealerScans, queuedDealerScans, cancelQueuedDealerScans, type LatestStockRun } from '../services/dealerStock';
 import {
-  loadNetwork, saveContact, deleteContact, moveContact, saveContactModels, subscribeNetwork, contactMatchesQuery,
+  loadNetwork, loadAllNotes, loadContactNotes, loadContactRows, loadContactModels, saveContact, deleteContact, moveContact, saveContactModels, subscribeNetwork, contactMatchesQuery,
   KIND_LABEL, RELATION_LABEL, RELATION_SUGGESTIONS, RELATION_HELP, relationLevelOf, latestAgentThread, isAiContact, AI_SOURCE_LABEL,
-  type NetworkContact, type ContactInput, type ContactKind, type NetworkContactPerson } from '../services/network';
+  type NetworkContact, type NetworkChange, type ContactInput, type ContactKind, type NetworkContactPerson } from '../services/network';
 import { CITIES, COUNTRY_NAMES, COUNTRY_CENTROIDS, NETWORK_COUNTRIES, findCities, findCity } from '../data/cities';
 
 // ── Projection : conique conforme de Lambert (Europe) ────────────────────────
@@ -113,35 +114,141 @@ export function Carte() {
   // encore « running » en base (page rechargée pendant le relevé).
   const [serverRunning, setServerRunning] = useState<Map<string, { at: string }>>(new Map());
   const [, scanTick] = useState(0);
+  // NOTES À LA DEMANDE (01/12) : la liste est lue sans les notes (0,94 Mo des 3,2) ; celles d'une fiche sont lues à son
+  // ouverture et rangées ici, tenues à jour par le temps réel.
+  const [notesById, setNotesById] = useState<Map<string, string>>(new Map());
+  const allNotesLoaded = useRef(false); // toutes les notes lues (première recherche) : on garde aussi celles des fiches nouvelles
+  // E-mails de la fiche relus à la fermeture de la fenêtre d'envoi (01/12 : plus relus à chaque changement de la Carte).
+  const [mailTick, setMailTick] = useState(0);
+  const contactsRef = useRef(contacts); contactsRef.current = contacts;
+  const serverRunningRef = useRef(serverRunning); serverRunningRef.current = serverRunning;
+
+  // FICHE PAR FICHE (01/12, Channing : « fais le correctif que tu proposes ») : chaque relevé fini touche sa fiche
+  // (stock_total) et la Carte relisait alors TOUT — 3,9 Mo, fiches et neuf jours de relevés —, des centaines de fois par
+  // nuit et par onglet ouvert, plus 0,7 Mo toutes les 10 s tant qu'un relevé de nuit tournait. Désormais l'événement dit
+  // QUELLE fiche a changé : on relit cette fiche (une ligne), ses relevés, et ses marques si elles ont bougé — quelques Ko.
+  // La ligne portée par l'événement n'est pas reprise telle quelle : elle peut omettre un texte long inchangé (voir
+  // NetworkChange). Changements regroupés toutes les 0,4 s : un ajout en masse donne quelques rendus, pas 1 600.
+  /** Relevés de quelques fiches, fusionnés dans ceux déjà connus. */
+  const refreshRunsFor = useCallback(async (ids: string[]) => {
+    if (!ids.length) return;
+    const [runs, running] = await Promise.all([listLatestStockRunsFor(ids), listRunningStockRuns()]);
+    if (runs) setLastRuns((prev) => { const next = new Map(prev); for (const id of ids) { const r = runs.get(id); if (r) next.set(id, r); else next.delete(id); } return next; });
+    setServerRunning(running);
+  }, []);
+  const pendingFetch = useRef<Set<string>>(new Set()); // fiches à relire
+  const pendingDeleted = useRef<Set<string>>(new Set()); // fiches supprimées
+  const pendingModels = useRef<Set<string>>(new Set()); // fiches dont les marques ont changé
+  const flushTimer = useRef<number | null>(null);
+  const flush = useCallback(async () => {
+    flushTimer.current = null;
+    const deleted = pendingDeleted.current; pendingDeleted.current = new Set();
+    const fetchIds = [...pendingFetch.current].filter((id) => !deleted.has(id)); pendingFetch.current = new Set();
+    const modelIds = pendingModels.current; pendingModels.current = new Set();
+    const patches = new Map<string, Partial<NetworkContact> | null>([...deleted].map((id) => [id, null]));
+    const notes = new Map<string, string>();
+    let full: ContactRow[] = [];
+    if (fetchIds.length) {
+      const got = await loadContactRows(fetchIds);
+      if (got) {
+        const seen = new Set(got.map((r) => r.id));
+        for (const id of fetchIds) if (!seen.has(id)) patches.set(id, null); // supprimée entre-temps
+        const known = new Set(contactsRef.current.map((c) => c.id));
+        full = got.map((g) => {
+          const r = patchFromRow(g as unknown as Record<string, unknown>);
+          if (r.notes !== undefined) notes.set(g.id, r.notes);
+          if (!known.has(g.id)) modelIds.add(g.id); // fiche nouvelle ici : ses marques aussi
+          return r.patch as ContactRow;
+        });
+      } else for (const id of fetchIds) pendingFetch.current.add(id); // illisible : retentée au prochain changement
+    }
+    setContacts((prev) => mergeContacts(prev, patches, full));
+    if (notes.size) setNotesById((m) => mergeNotes(m, notes, allNotesLoaded.current));
+    void refreshRunsFor(full.map((c) => c.id));
+    if (modelIds.size) {
+      const byId = await loadContactModels([...modelIds]);
+      if (byId) setContacts((prev) => { let changed = false; const next = prev.map((c) => { const m = byId.get(c.id); if (!m) return c; changed = true; return { ...c, models: m }; }); return changed ? next : prev; });
+    }
+  }, [refreshRunsFor]);
+  const queueFlush = useCallback(() => { if (flushTimer.current == null) flushTimer.current = window.setTimeout(() => { void flush(); }, 400); }, [flush]);
+  /** Fiches à relire (après une action sur elles, un relevé fini, un changement reçu…) ; `models` : leurs marques aussi. */
+  const refetch = useCallback((ids: string[], models = false) => {
+    for (const id of ids) { pendingFetch.current.add(id); if (models) pendingModels.current.add(id); }
+    queueFlush();
+  }, [queueFlush]);
+
+  // RELECTURE COMPLÈTE : à l'ouverture et après une coupure du temps réel seulement. Une fiche changée PENDANT la lecture
+  // est relue juste après (la lecture a pu la prendre avant le changement).
+  const reloadSeq = useRef(0);
+  const touchedDuringReload = useRef<Set<string> | null>(null);
   const reload = useCallback(async () => {
-    const [r, runs, running] = await Promise.all([loadNetwork(), listLatestStockRuns(), listRunningStockRuns()]);
+    const seq = ++reloadSeq.current;
+    touchedDuringReload.current ??= new Set();
+    const [r, runs, running] = await Promise.all([loadNetwork({ withoutNotes: true }), listLatestStockRuns(), listRunningStockRuns()]);
+    if (seq !== reloadSeq.current) return; // une relecture plus récente est en cours : elle l'emporte
     setContacts(r.contacts);
     setLastRuns(runs);
     setServerRunning(running);
     setLoadError(r.error);
     setLoading(false);
-  }, []);
-  // RELECTURES REGROUPÉES (27/11, « la carte rame un peu ») : chaque changement d'une fiche (le worker en touche une
-  // par relevé fini) et chaque événement de relevé relançaient la lecture COMPLÈTE (530 fiches, 1,2 Mo) ; pendant un
-  // relevé groupé, la page rechargeait tout en boucle. Désormais : une seule relecture, 1,5 s après le dernier
-  // événement ; et le suivi d'un relevé en cours ne relit que les relevés (quelques Ko), pas les fiches.
+    const touched = touchedDuringReload.current; touchedDuringReload.current = null;
+    if (touched?.size) refetch([...touched], true);
+  }, [refetch]);
+  // Au plus une relecture complète par minute, 1,5 s après le dernier signal (10 s au plus d'attente).
   const reloadTimer = useRef<number | null>(null);
+  const reloadAskedAt = useRef<number | null>(null);
+  const lastAutoReload = useRef(0);
   const scheduleReload = useCallback(() => {
+    const now = Date.now();
+    reloadAskedAt.current ??= now;
     if (reloadTimer.current != null) window.clearTimeout(reloadTimer.current);
-    reloadTimer.current = window.setTimeout(() => { reloadTimer.current = null; void reload(); }, 1500);
+    const due = Math.max(Math.min(now + 1500, reloadAskedAt.current + 10_000), lastAutoReload.current + 60_000);
+    reloadTimer.current = window.setTimeout(() => {
+      reloadTimer.current = null; reloadAskedAt.current = null; lastAutoReload.current = Date.now();
+      void reload();
+    }, Math.max(0, due - now));
   }, [reload]);
-  const refreshRuns = useCallback(async () => {
-    const [runs, running] = await Promise.all([listLatestStockRuns(), listRunningStockRuns()]);
-    setLastRuns(runs); setServerRunning(running);
-  }, []);
-  useEffect(() => subscribeDealerScans(() => { scanTick((n) => n + 1); scheduleReload(); }), [scheduleReload]);
-  // Relevé « running » en base sans suivi local : on relit les relevés toutes les 10 s jusqu'à sa fin.
+  const onNetworkChange = useCallback((e?: NetworkChange) => {
+    if (!e) { scheduleReload(); return; } // reconnexion : des changements ont pu être manqués
+    if (e.table === 'network_contact_models') {
+      const cid = typeof e.new.contact_id === 'string' ? e.new.contact_id
+        : contactsRef.current.find((c) => c.models.some((m) => m.id === e.old.id))?.id;
+      if (!cid) return;
+      if (touchedDuringReload.current) { touchedDuringReload.current.add(cid); return; } // relue après la lecture complète
+      pendingModels.current.add(cid);
+      queueFlush();
+      return;
+    }
+    const id = String((e.eventType === 'DELETE' ? e.old.id : e.new.id) ?? '');
+    if (!id) return;
+    if (touchedDuringReload.current) { touchedDuringReload.current.add(id); return; }
+    if (e.eventType === 'DELETE') pendingDeleted.current.add(id); else pendingFetch.current.add(id);
+    queueFlush();
+  }, [scheduleReload, queueFlush]);
+
+  // Relevé lancé d'ici et terminé : sa fiche et ses relevés seulement.
+  const localScans = useRef<Set<string>>(new Set(activeDealerScans().map((s) => s.contactId)));
+  useEffect(() => subscribeDealerScans(() => {
+    scanTick((n) => n + 1);
+    const now = new Set(activeDealerScans().map((s) => s.contactId));
+    const done = [...localScans.current].filter((id) => !now.has(id));
+    localScans.current = now;
+    if (done.length) refetch(done);
+  }), [refetch]);
+  // Relevé « running » en base sans suivi local (relevé de nuit, autre onglet) : on relit la liste des relevés EN COURS
+  // toutes les 10 s (quelques lignes) ; ceux qui viennent de finir font relire leur fiche et leurs relevés.
   useEffect(() => {
     const pending = [...serverRunning.keys()].some((id) => !isDealerScanning(id));
     if (!pending) return;
-    const t = setInterval(() => { void refreshRuns(); }, 10_000);
+    const t = setInterval(() => {
+      void listRunningStockRuns().then((running) => {
+        const done = [...serverRunningRef.current.keys()].filter((id) => !running.has(id));
+        setServerRunning(running);
+        if (done.length) refetch(done);
+      });
+    }, 10_000);
     return () => clearInterval(t);
-  }, [serverRunning, refreshRuns]);
+  }, [serverRunning, refetch]);
   const scanningIds = new Set<string>([...activeDealerScans().map((s) => s.contactId), ...serverRunning.keys()]);
   const queuedIds = new Set<string>(queuedDealerScans());
   // RELEVÉ GROUPÉ (13/10) : coche des vitrines dans la liste (filtrée par pays), un seul lancement.
@@ -150,9 +257,20 @@ export function Carte() {
   const togglePick = useCallback((id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   useEffect(() => {
     void reload();
-    const off = subscribeNetwork(() => { scheduleReload(); });
-    return off;
-  }, [reload, scheduleReload]);
+    const off = subscribeNetwork(onNetworkChange);
+    return () => {
+      off();
+      if (flushTimer.current != null) { window.clearTimeout(flushTimer.current); flushTimer.current = null; }
+      if (reloadTimer.current != null) { window.clearTimeout(reloadTimer.current); reloadTimer.current = null; }
+    };
+  }, [reload, onNetworkChange]);
+  // Notes de la fiche ouverte : relues à chaque ouverture (quelques Ko), affichées dès qu'elles arrivent.
+  useEffect(() => {
+    if (!selectedId) return;
+    let alive = true;
+    void loadContactNotes(selectedId).then((n) => { if (alive && n != null) setNotesById((m) => (m.get(selectedId) === n ? m : new Map(m).set(selectedId, n))); });
+    return () => { alive = false; };
+  }, [selectedId]);
   useEffect(() => {
     void import('../data/europe.json').then((m) => setGeo((m.default ?? m) as unknown as CountryGeo[]));
   }, []);
@@ -339,7 +457,7 @@ export function Carte() {
       const err = await moveContact(placing, la, ln);
       setBusy(false);
       setPlacing(null);
-      if (err) setFlash(err); else { setFlash('Épingle déplacée.'); void reload(); }
+      if (err) setFlash(err); else { setFlash('Épingle déplacée.'); refetch([placing]); }
     }
   };
 
@@ -361,13 +479,27 @@ export function Carte() {
     for (const b of c.models.map((x) => x.brand.trim().toUpperCase()).filter(Boolean)) out.add(b);
     const res = [...out]; brandCache.current.set(c, res); return res;
   }, []);
+  const searchNotes = query.trim() ? notesById : null; // sans recherche, les notes ne changent pas la liste filtrée
   const filtered = useMemo(() => contacts.filter((c) =>
     (!countryFilter || c.country === countryFilter)
     && (!kindFilter || c.kind === kindFilter)
     && (!brandFilter || brandsOfContact(c).includes(brandFilter))
     && (!relationFilter || levelOf(c) === relationFilter)
     && (!aiOnly || isAiContact(c))
-    && contactMatchesQuery(c, query)), [contacts, countryFilter, kindFilter, brandFilter, relationFilter, aiOnly, query, brandsOfContact]);
+    && contactMatchesQuery(c, query, searchNotes?.get(c.id))), [contacts, countryFilter, kindFilter, brandFilter, relationFilter, aiOnly, query, brandsOfContact, searchNotes]);
+  // RECHERCHE DANS LES NOTES (01/12) : la Carte s'ouvre sans les notes ; elles sont lues toutes, une fois, à la première
+  // recherche (≈ 0,9 Mo), puis tenues à jour par le temps réel comme celles d'une fiche ouverte.
+  const [allNotes, setAllNotes] = useState<'non' | 'en cours' | 'oui'>('non');
+  useEffect(() => {
+    if (!query.trim() || allNotes !== 'non') return;
+    setAllNotes('en cours');
+    void loadAllNotes().then((m) => {
+      if (!m) { setAllNotes('non'); return; }
+      setNotesById((prev) => { const next = new Map(m); for (const [id, v] of prev) next.set(id, v); return next; });
+      allNotesLoaded.current = true;
+      setAllNotes('oui');
+    });
+  }, [query, allNotes]);
   const kinds = useMemo(() => (Object.keys(KIND_LABEL) as ContactKind[]).filter((k) => contacts.some((c) => c.kind === k)), [contacts]);
   const brands = useMemo(() => {
     const m = new Map<string, number>();
@@ -376,7 +508,10 @@ export function Carte() {
   }, [contacts, countryFilter, brandsOfContact]);
   const scopeLabel = [kindFilter && KIND_LABEL[kindFilter], countryFilter && (COUNTRY_NAMES[countryFilter] ?? countryFilter), brandFilter, relationFilter && RELATION_LABEL[relationFilter], query && `« ${query} »`].filter(Boolean).join(' · ') || 'tous les contacts';
   const aiCount = useMemo(() => contacts.filter(isAiContact).length, [contacts]);
-  const selected = contacts.find((c) => c.id === selectedId) ?? null;
+  const selected = useMemo(() => {
+    const c = contacts.find((x) => x.id === selectedId);
+    return c ? { ...c, notes: notesById.get(c.id) ?? c.notes } : null;
+  }, [contacts, selectedId, notesById]);
   const countries = useMemo(() => [...new Set(contacts.map((c) => c.country))].sort(), [contacts]);
 
   // ── Épingles et regroupement (dans l'espace écran → dépend du zoom) ──
@@ -404,8 +539,15 @@ export function Carte() {
     setSelectedId(null);
     setPanelOpen(true);
   };
-  const startEdit = (c: NetworkContact) => {
-    const { id, name, kind, role, country, city, lat, lng, contact_name, phone, email, website, relation, vehicle_types, monthly_volume, opportunity, margin, reliability, comment, notes, market_share, stock_total } = c;
+  const startEdit = async (c: NetworkContact) => {
+    // NOTES RELUES AVANT D'ÉDITER (01/12) : la liste est lue sans elles ; un formulaire ouvert sans les notes les
+    // effacerait à l'enregistrement. Illisibles → pas de formulaire, rien n'est touché.
+    setBusy(true);
+    const notes = await loadContactNotes(c.id);
+    setBusy(false);
+    if (notes == null) { setFlash('Notes de la fiche illisibles : réessaie dans un instant (rien n\'a été modifié).'); return; }
+    setNotesById((m) => (m.get(c.id) === notes ? m : new Map(m).set(c.id, notes)));
+    const { id, name, kind, role, country, city, lat, lng, contact_name, phone, email, website, relation, vehicle_types, monthly_volume, opportunity, margin, reliability, comment, market_share, stock_total } = c;
     setEditing({ id, name, kind, role, country, city, lat, lng, contact_name, phone, email, website, website2: c.website2 ?? '', relation, vehicle_types, monthly_volume, opportunity, margin, reliability, comment, notes, market_share, stock_total, stock_frequency: c.stock_frequency ?? 'daily', people: Array.isArray(c.people) ? c.people : [] });
     setEditModels(c.models.map((m) => ({ brand: m.brand, model: m.model, qty: m.qty, note: m.note })));
     setPanelOpen(true);
@@ -428,13 +570,16 @@ export function Carte() {
     setFlash('Enregistré.');
     setEditing(null);
     setSelectedId(r.id);
-    void reload();
+    const savedId = r.id;
+    setNotesById((m) => new Map(m).set(savedId, e.notes ?? ''));
+    refetch([savedId], true);
   };
   /** INTERLOCUTEUR PRINCIPAL (27/11, Channing : « pouvoir ajouter chaque décisionnaire comme personne de contact ») : une
    *  personne de la fiche devient le contact principal (nom — rôle, e-mail, téléphone) ; l'ancien contact principal, s'il
    *  était nommé, passe dans les autres interlocuteurs. Les relances groupées écrivent alors à cette personne. */
   const promote = async (c: NetworkContact, p: NetworkContactPerson) => {
-    const { id, created_by: _cb, created_at: _ca, updated_at: _ua, models: _m, ...rest } = c; // eslint-disable-line @typescript-eslint/no-unused-vars
+    // 01/12 : sans les notes — la fiche de la liste n'en a pas, et une copie gardée pourrait dater : on ne les réécrit pas.
+    const { id, created_by: _cb, created_at: _ca, updated_at: _ua, models: _m, notes: _n, ...rest } = c; // eslint-disable-line @typescript-eslint/no-unused-vars
     const prev = splitContactName(c.contact_name);
     const others = (c.people ?? []).filter((x) => x !== p && !(x.email && p.email && x.email.toLowerCase() === p.email.toLowerCase()) && !(x.name && x.name.trim().toLowerCase() === p.name.trim().toLowerCase()));
     const keepPrev = prev.person && prev.person.trim().toLowerCase() !== p.name.trim().toLowerCase() && !others.some((x) => x.name.trim().toLowerCase() === prev.person!.trim().toLowerCase());
@@ -447,14 +592,14 @@ export function Carte() {
     setBusy(false);
     if (r.error) { setFlash(r.error); return; }
     setFlash(`${p.name} est maintenant l'interlocuteur principal.`);
-    void reload();
+    refetch([id]);
   };
   const remove = async (c: NetworkContact) => {
     if (!confirm(`Supprimer « ${c.name} » de la carte ?`)) return;
     setBusy(true);
     const err = await deleteContact(c.id);
     setBusy(false);
-    if (err) setFlash(err); else { setFlash('Contact supprimé.'); setSelectedId(null); void reload(); }
+    if (err) setFlash(err); else { setFlash('Contact supprimé.'); setSelectedId(null); setContacts((prev) => prev.filter((x) => x.id !== c.id)); }
   };
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 3500); return () => clearTimeout(t); }, [flash]);
 
@@ -591,8 +736,8 @@ export function Carte() {
         {editing ? (
           <ContactForm value={editing} models={editModels} onChange={setEditing} onModels={setEditModels} onPlace={() => setPlacing('form')} onCancel={() => { setEditing(null); setPlacing(null); }} onSubmit={submit} busy={busy} />
         ) : selected ? (<>
-          <ContactDetail c={selected} canEdit={canEdit} busy={busy} onClose={() => setSelectedId(null)} onEdit={() => startEdit(selected)} onMove={() => setPlacing(selected.id)} onDelete={() => remove(selected)} onFilterBrand={(b) => { setQuery(b); setSelectedId(null); }} onShowcase={() => setShowcaseFor({ id: selected.id, name: selected.name, url: selected.website, url2: selected.website2 ?? null, country: selected.country, frequency: selected.stock_frequency ?? null, unreadable: selected.showcase_unreadable ?? null })} run={lastRuns.get(selected.id)} scanning={scanningIds.has(selected.id)} onPromote={(p) => void promote(selected, p)} onMail={() => setMailFor(selected)} />
-          {showcaseFor && <ShowcaseModal contactId={showcaseFor.id} name={showcaseFor.name} url={showcaseFor.url} url2={showcaseFor.url2 ?? null} country={showcaseFor.country} frequency={showcaseFor.frequency} unreadable={showcaseFor.unreadable} onClose={() => { setShowcaseFor(null); void reload(); }} />}
+          <ContactDetail c={selected} canEdit={canEdit} busy={busy} onClose={() => setSelectedId(null)} onEdit={() => void startEdit(selected)} onMove={() => setPlacing(selected.id)} onDelete={() => remove(selected)} onFilterBrand={(b) => { setQuery(b); setSelectedId(null); }} onShowcase={() => setShowcaseFor({ id: selected.id, name: selected.name, url: selected.website, url2: selected.website2 ?? null, country: selected.country, frequency: selected.stock_frequency ?? null, unreadable: selected.showcase_unreadable ?? null })} run={lastRuns.get(selected.id)} scanning={scanningIds.has(selected.id)} onPromote={(p) => void promote(selected, p)} onMail={() => setMailFor(selected)} mailTick={mailTick} />
+          {showcaseFor && <ShowcaseModal contactId={showcaseFor.id} name={showcaseFor.name} url={showcaseFor.url} url2={showcaseFor.url2 ?? null} country={showcaseFor.country} frequency={showcaseFor.frequency} unreadable={showcaseFor.unreadable} onClose={() => { refetch([showcaseFor.id]); setShowcaseFor(null); }} />}
         </>) : (
           <>
             <div className="p-4 border-b border-slate-100 space-y-3">
@@ -693,8 +838,8 @@ export function Carte() {
           </>
         )}
       </aside>
-      {mailOpen && <GroupMailModal contacts={filtered} scope={scopeLabel} onClose={() => setMailOpen(false)} />}
-      {mailFor && <GroupMailModal contacts={[mailFor]} scope={`${mailFor.name} · ${COUNTRY_NAMES[mailFor.country] ?? mailFor.country}`} onClose={() => setMailFor(null)} />}
+      {mailOpen && <GroupMailModal contacts={filtered} scope={scopeLabel} onClose={() => { setMailOpen(false); setMailTick((n) => n + 1); }} />}
+      {mailFor && <GroupMailModal contacts={[mailFor]} scope={`${mailFor.name} · ${COUNTRY_NAMES[mailFor.country] ?? mailFor.country}`} onClose={() => { setMailFor(null); setMailTick((n) => n + 1); }} />}
     </div>
   );
 }
@@ -807,16 +952,20 @@ function StockFigure({ c, run, chip, scanning }: { c: { stock_total: number | nu
 }
 
 /** E-MAILS PARTIS DEPUIS LA CARTE VERS CETTE FICHE (27/11) : objet, statut, date — relus toutes les 10 s tant qu'un envoi est en file. */
-function SentMails({ contactId }: { contactId: string }) {
+function SentMails({ contactId, refresh }: { contactId: string; refresh: number }) {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listContactEmails>>>([]);
+  // 01/12 : le minuteur lisait la liste du PREMIER rendu (toujours vide) et ne relisait donc jamais un envoi en file ;
+  // la liste se rafraîchissait seulement parce que CHAQUE changement de la Carte la relisait. Désormais : la liste à jour,
+  // les changements de cette fiche seulement, et la fermeture de la fenêtre d'envoi (refresh).
+  const rowsRef = useRef(rows); rowsRef.current = rows;
   useEffect(() => {
     let alive = true;
     const load = () => { void listContactEmails(contactId).then((r) => { if (alive) setRows(r); }); };
     load();
-    const t = setInterval(() => { if (rows.some((r) => r.status === 'queued' || r.status === 'sending')) load(); }, 10_000);
-    const off = subscribeNetwork(() => load());
+    const t = setInterval(() => { if (rowsRef.current.some((r) => r.status === 'queued' || r.status === 'sending')) load(); }, 10_000);
+    const off = subscribeNetwork((e) => { if (!e || e.new.id === contactId || e.old.id === contactId || e.new.contact_id === contactId) load(); });
     return () => { alive = false; clearInterval(t); off(); };
-  }, [contactId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [contactId, refresh]);
   if (rows.length === 0) return null;
   return (
     <div className="border-t border-slate-100 pt-2">
@@ -835,8 +984,8 @@ function SentMails({ contactId }: { contactId: string }) {
   );
 }
 
-function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, onFilterBrand, onShowcase, run, scanning, onPromote, onMail }: {
-  run?: LatestStockRun; scanning?: boolean; onPromote: (p: NetworkContactPerson) => void; onMail: () => void;
+function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, onFilterBrand, onShowcase, run, scanning, onPromote, onMail, mailTick }: {
+  run?: LatestStockRun; scanning?: boolean; onPromote: (p: NetworkContactPerson) => void; onMail: () => void; mailTick: number;
   c: NetworkContact; canEdit: boolean; busy: boolean; onClose: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void; onFilterBrand: (b: string) => void; onShowcase: () => void;
 }) {
   const rows: Array<[string, string]> = [
@@ -905,7 +1054,7 @@ function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, on
           </dl>
         )}
         {c.comment && <p className="text-slate-700 bg-slate-50 rounded-lg px-3 py-2 text-xs leading-relaxed">{c.comment}</p>}
-        {c.notes && <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap">{c.notes}</p>}
+        {c.notes === undefined ? <p className="text-slate-400 text-xs">Notes…</p> : c.notes && <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap">{c.notes}</p>}
         {c.models.length > 0 && (
           <div>
             <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 flex items-center gap-1"><Car className="w-3.5 h-3.5" /> Marques et modèles</h3>
@@ -925,7 +1074,7 @@ function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, on
             </div>
           </div>
         )}
-        <SentMails contactId={c.id} />
+        <SentMails contactId={c.id} refresh={mailTick} />
         <p className="text-[10px] text-slate-400">Mis à jour le {new Date(c.updated_at).toLocaleDateString('fr-FR')}</p>
       </div>
       {canEdit && (
