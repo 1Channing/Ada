@@ -430,8 +430,10 @@ export function detectDealerProvider(html: string): DealerProvider | null {
   // suzukide (Suzuki Allemagne, 30/11) : portail de concession « haendler.suzuki.de » (appli Vue, voitures par l'API du domaine).
   if (/SuzukiPROBold\.woff/.test(html) && /haendler\.suzuki\.de/.test(html) && /<div id="app"/.test(html)) return 'suzukide';
   // bytbilhandlare (Bytbil.com, SE, 01/12) : page concessionnaire de la place de marché — compteur « N fordon », cartes
-  // « car-list-header », pages « ?DealerIds%5B0%5D=<n°>&…&Page=N ».
-  if (/<span class="number"><strong>[\d\s\u00a0]+<\/strong> fordon<\/span>/.test(html) && /class="uk-text-truncate car-list-header/.test(html) && /DealerIds%5B0%5D=\d+/.test(html)) return 'bytbilhandlare';
+  // « car-list-header », titre « <nom> - Handlarsida - Bytbil.com ». Pas les liens de pages « DealerIds » : une concession
+  // de 24 voitures au plus n'en a pas (JB Motor, Nymans, Almevik, TH Bilgruppen non reconnues au premier relevé du 01/12).
+  if (/<span class="number"><strong>[\d\s\u00a0]+<\/strong> fordon<\/span>/.test(html) && /class="uk-text-truncate car-list-header/.test(html)
+    && (/<title>[^<]*- Handlarsida - Bytbil\.com/.test(html) || /DealerIds%5B0%5D=\d+/.test(html))) return 'bytbilhandlare';
   // allwheels (Houman, BE, 27/11) : extension WordPress « All Wheels », cartes « aw-vehicle » rendues dans la page.
   if (/<div class="aw-vehicle">/.test(html) && /class="aw-vehicle-meta"/.test(html)) return 'allwheels';
   // suzukinl (concessions Suzuki NL, 27/11) : page « occasions » d'une concession sur suzuki.nl (composant « Occasion », API publique).

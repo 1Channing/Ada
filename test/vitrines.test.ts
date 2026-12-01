@@ -1763,6 +1763,16 @@ console.log('\n=== SUÈDE (01/12) : PAGE CONCESSIONNAIRE BYTBIL.COM (bytbilhandl
   ok(partner?.body === 'neuve' && partner.km === 0 && vw?.price === null && vw.status === 'price_on_request' && vw.body === 'utilitaire' && vw.gearbox === 'Manuelle' && vw.listed_at === day(0)
     && v(1201)?.fuel === 'Hybrid' && v(1201)?.gearbox === null && v(1201)?.listed_at === day(30) && v(1202)?.fuel === 'Diesel' && v(1203)?.fuel === 'Bensin' && v(1203)?.gearbox === 'Automatique',
     'Bytbil.com : 0 mil = neuve, prix absent = sur demande, utilitaire, hybride sans boîte dite, Volvo D4 diesel, eTSI DSG', [partner?.body, vw?.status, v(1201)?.gearbox]);
+  // Une seule page (≤ 24 voitures) : aucun lien de page « DealerIds » ; le titre « Handlarsida - Bytbil.com » suffit (01/12 :
+  // JB Motor, Nymans, Almevik et TH Bilgruppen pas reconnues au premier relevé).
+  const solo = 'https://www.bytbil.com/handlare/nymans-bil-5428';
+  pages[solo] = `<html><head><title>Nymans Bil - Handlarsida - Bytbil.com &#128663;</title></head><body><div class="result-count-label"> <span class="number"><strong>2</strong> fordon</span> </div> <ul class="result-list uk-padding-remove">${[
+    card(2001, 'Volvo V60 T5 Aut Momentum', vas(2019, '8&#xA0;800'), main('219&#xA0;000 kr'), '2 dagar'), card(2002, 'Suzuki Ignis 1.2 Hybrid', vas(2021, '2&#xA0;100'), main('149&#xA0;000 kr'), 'Idag')].join('')}</ul></body></html>`;
+  ok(dsb.detectDealerProvider(pages[solo]) === 'bytbilhandlare' && dsb.detectDealerProvider(pages[solo].replace('Handlarsida - Bytbil.com', 'Bytbil.com')) === null,
+    'Bytbil.com : page d\'une seule page (sans lien « DealerIds ») reconnue par son titre « Handlarsida - Bytbil.com »');
+  const rs = await dsb.fetchDealerStock(solo);
+  ok(rs.vehicles.length === 2 && rs.pages === 1 && rs.declared === 2 && rs.warnings.length === 0 && rs.vehicles[0].gearbox === 'Automatique',
+    'Bytbil.com : concession de 2 voitures lue en une page, sans avertissement', [rs.vehicles.length, rs.pages, rs.warnings]);
   const now = Date.parse('2026-12-01T09:00:00Z');
   ok(dsb.bytbilAgeDate('Idag', now) === '2026-12-01T00:00:00.000Z' && dsb.bytbilAgeDate('2 veckor', now) === '2026-11-17T00:00:00.000Z' && dsb.bytbilAgeDate('1 år', now) === '2025-12-01T00:00:00.000Z'
     && dsb.bytbilAgeDate('5 timmar', now) === '2026-12-01T00:00:00.000Z' && dsb.bytbilAgeDate('nyligen', now) === null,
