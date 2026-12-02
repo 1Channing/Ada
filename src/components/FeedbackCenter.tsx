@@ -83,7 +83,15 @@ export function FeedbackCenter() {
   };
 
   const toggleStatus = async (item: FeedbackItem) => {
-    await setFeedbackStatus(item.id, item.status === 'open', author || 'équipe');
+    const done = item.status === 'open';
+    // 02/12 : un mot à l'auteur, qu'Ada lui envoie par e-mail depuis sa boîte (vide = simple « traité »).
+    let resolution: string | null = null;
+    if (done) {
+      const r = window.prompt(`Un mot pour ${item.author || "l'auteur"} ? Ada le lui envoie par e-mail avec « traité » (laisser vide pour le seul statut).`, '');
+      if (r === null) return;
+      resolution = r.trim() || null;
+    }
+    await setFeedbackStatus(item.id, done, author || 'équipe', resolution);
     await reload();
   };
 

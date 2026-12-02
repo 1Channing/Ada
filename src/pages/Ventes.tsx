@@ -4,6 +4,7 @@ import { listingKey } from '../lib/listingKey';
 import { phoneKey, fmtPhone } from '../lib/phoneKey';
 import { readNote, writeNote, lastNoteDate, agoLabel, worthRelaunch, RELANCE_AFTER_DAYS } from '../lib/noteJournal';
 import { canSeeTab } from '../lib/appTabs';
+import { negotiationLink, negotiationIdOf } from '../lib/negotiationLink';
 import { createReminder, listMyTasks, isReminder, REMINDERS_CHANGED } from '../services/userTasks';
 import { defaultReminderWhen } from '../components/ReminderCenter';
 import { Administrative } from './Administrative';
@@ -173,6 +174,26 @@ export function NegotiationsTab({ onPushed }: { onPushed: () => void }) {
   const visible = useMemo(() => rows.filter((n) => !shared.has(n.id)), [rows, shared]);
   const sharedCount = rows.length - visible.length;
   useEffect(reload, []);
+  // Arrivée par un lien de rappel (02/12, signalement de Léopold) : /ventes?nego=<id> → la négociation est dépliée (notes,
+  // numéro du client) et amenée à l'écran, dans la liste ouverte ou dans les RDV ; rejoué à chaque navigation interne.
+  const [wanted, setWanted] = useState<string | null>(() => negotiationIdOf(window.location.search));
+  useEffect(() => {
+    const follow = () => setWanted(negotiationIdOf(window.location.search));
+    window.addEventListener('locationchange', follow); window.addEventListener('popstate', follow);
+    return () => { window.removeEventListener('locationchange', follow); window.removeEventListener('popstate', follow); };
+  }, []);
+  useEffect(() => {
+    if (!wanted || loading) return;
+    const inOpen = rows.some((n) => n.id === wanted), inRdv = archived.some((n) => n.id === wanted);
+    if (!inOpen && !inRdv) return;
+    // Annonce poussée dans l'Open space : c'est là qu'elle vit, on y va.
+    if (shared.has(wanted)) { setOpenSpace(true); setWanted(null); return; }
+    setView(inOpen ? 'open' : 'rdv');
+    setOpenNotesId(wanted);
+    const t = window.setTimeout(() => document.getElementById(`nego-${wanted}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+    setWanted(null);
+    return () => window.clearTimeout(t);
+  }, [wanted, loading, rows, archived, shared]);
   // Extractions d'arrière-plan : reprise des jobs interrompus (navigation,
   // rechargement) + re-render à chaque changement d'état (spinner de ligne,
   // compteur de photos à l'arrivée).
@@ -590,7 +611,7 @@ function NegoRow({ n, folders, onNewFolder, conflicts, onChanged, onPushed, note
   const submitReminder = async () => {
     if (!remWhen) { setRemError('Choisis une date.'); return; }
     setRemBusy(true); setRemError(null);
-    const err = await createReminder({ title: remTitle.trim() || `Relancer : ${n.title}`, dueAt: new Date(remWhen).toISOString(), negotiationId: n.id, link: '/workflow' });
+    const err = await createReminder({ title: remTitle.trim() || `Relancer : ${n.title}`, dueAt: new Date(remWhen).toISOString(), negotiationId: n.id, link: negotiationLink(n.id) });
     setRemBusy(false);
     if (err) { setRemError(err); return; }
     setAskReminder(false);
@@ -651,7 +672,7 @@ function NegoRow({ n, folders, onNewFolder, conflicts, onChanged, onPushed, note
   const pushed = n.status === 'pushed_to_sale';
 
   return (
-    <div className="relative px-4 py-3 group">
+    <div id={`nego-${n.id}`} className="relative px-4 py-3 group">
       {/* Première photo en fond du bord gauche, fondue vers le blanc (même
           esprit que les cartes du site MC Export) — le voile blanc garde
           titre et icônes lisibles par-dessus. Le rognage vit sur CE calque

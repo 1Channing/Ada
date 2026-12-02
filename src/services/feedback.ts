@@ -78,17 +78,22 @@ export async function submitFeedback(input: {
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 
+/** Traité / rouvert. `resolution` (02/12) = le mot à l'auteur, qu'Ada lui envoie par e-mail (worker) ; colonne absente
+ *  (SQL du 02/12 pas collé) : le statut est quand même enregistré, sans le mot. */
 export async function setFeedbackStatus(
   id: string,
   done: boolean,
-  by: string
+  by: string,
+  resolution: string | null = null
 ): Promise<{ ok: boolean; error?: string }> {
-  const { error } = await supabase
-    .from('ada_feedback')
-    .update(done
-      ? { status: 'done', resolved_at: new Date().toISOString(), resolved_by: by.trim() || null }
-      : { status: 'open', resolved_at: null, resolved_by: null })
-    .eq('id', id);
+  const patch = done
+    ? { status: 'done', resolved_at: new Date().toISOString(), resolved_by: by.trim() || null, resolution: resolution?.trim() || null }
+    : { status: 'open', resolved_at: null, resolved_by: null, resolution: null, notified_at: null };
+  let { error } = await supabase.from('ada_feedback').update(patch as never).eq('id', id);
+  if (error && /resolution|notified_at/.test(error.message)) {
+    const { resolution: _r, notified_at: _n, ...rest } = patch as Record<string, unknown>; void _r; void _n;
+    ({ error } = await supabase.from('ada_feedback').update(rest as never).eq('id', id));
+  }
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 

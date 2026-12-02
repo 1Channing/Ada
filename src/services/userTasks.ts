@@ -5,6 +5,7 @@
  * Une liste par compte ; l'admin voit tout.
  */
 import { supabase } from '../lib/supabase';
+import { negotiationLink } from '../lib/negotiationLink';
 import { useAuth } from './auth';
 
 export interface UserTask {
@@ -79,7 +80,7 @@ export async function createReminder(input: { title: string; note?: string | nul
   if (!uid) return 'Session absente';
   const { error } = await untyped.from('user_tasks').insert({
     assignee_id: uid, created_by: uid, title: input.title.trim() || 'Rappel', note: input.note?.trim() || null,
-    link: input.link ?? '/workflow', due_at: input.dueAt, negotiation_id: input.negotiationId ?? null, status: 'open',
+    link: input.link ?? (input.negotiationId ? negotiationLink(input.negotiationId) : '/workflow'), due_at: input.dueAt, negotiation_id: input.negotiationId ?? null, status: 'open',
   });
   if (!error) { notifyRemindersChanged(); return null; }
   if (missing(error.message) || /due_at|negotiation_id|column|policy|row-level/i.test(error.message)) return REMINDER_SQL_HINT;

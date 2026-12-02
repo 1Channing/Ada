@@ -18,11 +18,12 @@ import { sharedSupabase as supabase } from '../src/lib/supabaseShared';
 import { mailCreds, sendPlainMail } from './mailer';
 import { loadAgents } from './agents/store';
 import { INTERNAL_HEADER } from '../src/lib/agents/mail';
+import { reminderLink } from '../src/lib/negotiationLink';
 
 const POLL_MS = 60_000;
 let running = false;
 
-interface Due { id: string; assignee_id: string; title: string; note: string | null; link: string | null; due_at: string }
+interface Due { id: string; assignee_id: string; title: string; note: string | null; link: string | null; due_at: string; negotiation_id: string | null }
 
 export function startReminderMailer(): void {
   const creds = mailCreds();
@@ -40,7 +41,7 @@ async function tick(): Promise<void> {
     if (!creds) return;
     const sb = supabase as unknown as { from: (t: string) => any; auth: { admin: { getUserById: (id: string) => Promise<{ data: { user?: { email?: string | null } | null } | null; error: { message: string } | null }> } } }; // eslint-disable-line @typescript-eslint/no-explicit-any
     const { data, error } = await sb.from('user_tasks')
-      .select('id, assignee_id, title, note, link, due_at')
+      .select('id, assignee_id, title, note, link, due_at, negotiation_id')
       .eq('status', 'open').not('due_at', 'is', null).lte('due_at', new Date().toISOString()).is('notified_at', null)
       .order('due_at', { ascending: true }).limit(20);
     if (error) {
@@ -59,7 +60,9 @@ async function tick(): Promise<void> {
         const name = ((p as { display_name?: string | null } | null)?.display_name ?? '').trim() || null;
         // Adresse publique d'ADA (12/10 : ada.mc-export.com) — ADA_APP_URL la remplace sans toucher au code.
         const base = (process.env.ADA_APP_URL ?? 'https://ada.mc-export.com').replace(/\/+$/, '');
-        const link = r.link ? (/^https?:\/\//.test(r.link) ? r.link : `${base}${r.link}`) : `${base}/`;
+        // 02/12 (Léopold) : un rappel posé sur une négociation ouvre la négociation elle-même, notes dépliées.
+        const rel = reminderLink(r.link, r.negotiation_id ?? null);
+        const link = /^https?:\/\//.test(rel) ? rel : `${base}${rel}`;
         const when = new Date(r.due_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         const body = [
           `Rappel posé dans ADA pour le ${when}.`,
