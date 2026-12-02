@@ -1783,6 +1783,93 @@ console.log('\n=== SUÈDE (01/12) : PAGE CONCESSIONNAIRE BYTBIL.COM (bytbilhandl
     'Titres suédois : « Elegance » n\'est pas électrique, ID.4 électrique, 320d et CDI diesel, « Turbo » seul ne dit rien ; « Aut » / « Manuell » / rien');
 }
 
+console.log('\n=== TCHÉQUIE (02/12) : UH CAR, WORDPRESS + FACETWP (facetwpcars), PAGES « ?_paged=N », JAMAIS L\'API À JETON ===\n');
+{
+  const dsf = await import('../worker/dealerStock');
+  const icon = (alt: string, v: string) => `<div class="car__icon"> <img class="car__icon-image" src="/i.svg" alt="${alt}" width="20" height="20"> <div class="car__icon-text"> ${v} </div> </div>`;
+  const card = (id: number, make: string, ver: string, icons: string, priceText: string, price: string, labels = '') => `<article class="car__container"> <a class="car" href="https://uh.test/ojeta-auta/x-id-${id}/"> ${labels} <div class="car__thumbnail"> <img width="460" height="345" src="https://uh.test/wp-content/uploads/${id}-460x345.jpg" class="attachment-small" alt="" /> </div> <div class="car__content"> <div class="car__content-info-section"> <h2 class="car__title">${make}</h2> <div class="car__sub-title">${ver}</div> <div class="car__icon-container"> ${icons} </div> </div> <div class="car__content-price-section car__content-price-section--single"> <div class="car__price-wrapper"> <span class="car__price-text">${priceText}</span> <span class="car__price">${price}</span> </div> </div> </div> </a> </article>`;
+  const fwp = (page: number) => `<script>var FWP_JSON = {"prefix":"_","ajaxurl":"https:\/\/uh.test\/wp-json\/facetwp\/v1\/refresh","nonce":"abc","preload_data":{"settings":{"pager":{"page":${page},"per_page":2,"total_rows":3,"total_rows_unfiltered":3,"total_pages":2}}}};</script>`;
+  const url = 'https://uh.test/prodej-aut/autobazar/';
+  pages[url] = `<div class="facetwp-template">${card(971603, 'Škoda Yeti', '2,0 TDI Laurin&amp;Klement 4x4 DSG', icon('Rok výroby', '2015') + icon('Najeto', '119&nbsp;000&nbsp;km') + icon('Převodovka', 'Automatická') + icon('Palivo', 'Nafta') + icon('Výkon', '103&nbsp;kW'), 'Cena: ', '320&nbsp;000&nbsp;Kč', '<div class="floating-label floating-label--4x4">4x4</div>')
+    + card(995190, 'Volkswagen Sharan', '2,0 TDi', icon('Rok výroby', '2012') + icon('Najeto', '285&nbsp;778&nbsp;km') + icon('Převodovka', 'Manuální') + icon('Palivo', 'Nafta') + icon('Výkon', '103&nbsp;kW'), 'Cena s DPH: ', '215&nbsp;000&nbsp;Kč')}</div>${fwp(1)}`;
+  pages[`${url}?_paged=2`] = `<div class="facetwp-template">${card(1001, 'Suzuki Vitara', '1,4 BoosterJet Hybrid AllGrip', icon('Rok výroby', '2024') + icon('Najeto', '5&nbsp;000&nbsp;km') + icon('Převodovka', 'Manuální') + icon('Palivo', 'Benzín') + icon('Výkon', '95&nbsp;kW'), 'Cena: ', '', '<div class="floating-label floating-label--pripravujeme">Připravujeme</div>')}</div>${fwp(2)}`;
+  ok(dsf.detectDealerProvider(pages[url]) === 'facetwpcars', 'UH CAR : cartes « car__container » + FacetWP reconnues (facetwpcars)');
+  const r = await dsf.fetchDealerStock(url);
+  const yeti = r.vehicles.find((v) => v.external_id === '971603'), sharan = r.vehicles.find((v) => v.external_id === '995190'), vit = r.vehicles.find((v) => v.external_id === '1001');
+  ok(r.vehicles.length === 3 && r.declared === 3 && r.pages === 2 && r.warnings.length === 0 && !fetched.some((u) => /facetwp\/v1\/refresh/.test(u)),
+    'UH CAR : 3 voitures sur 2 pages par « ?_paged=2 », jamais l\'API FacetWP (elle demande le jeton de la page)', [r.vehicles.length, r.pages, r.warnings]);
+  ok(yeti?.brand === 'Škoda' && yeti.model === 'Yeti' && yeti.price === 320000 && yeti.currency === 'CZK' && yeti.km === 119000 && yeti.year === 2015 && yeti.gearbox === 'Automatique'
+    && yeti.fuel === 'Nafta' && yeti.power_ch === 140 && yeti.title === 'Škoda Yeti 2,0 TDI Laurin&Klement 4x4 DSG' && yeti.url === 'https://uh.test/ojeta-auta/x-id-971603/' && yeti.image === 'https://uh.test/wp-content/uploads/971603-460x345.jpg',
+    'UH CAR : carte complète — prix en couronnes tchèques, km, année, boîte, énergie, 103 kW → 140 ch', yeti);
+  ok(sharan?.title.endsWith(' · TVA récupérable') && sharan.price === 215000 && sharan.gearbox === 'Manuelle' && vit?.status === 'expected' && vit.price === null,
+    'UH CAR : « Cena s DPH » = TVA récupérable ; « Připravujeme » = à venir, sans prix', [sharan?.title, vit?.status]);
+}
+
+console.log('\n=== SUÈDE (02/12) : TORVALLA BIL, EXTENSION « nitea-cars-in-stock » (niteacars), UNE FICHE PAR AGENCE ===\n');
+{
+  const dsn = await import('../worker/dealerStock');
+  const page = 'https://nitea.test/kopa-bil/privat/begagnade-lagerbilar/?anlaggningar=haninge';
+  const html = `<script id="nitea-cars-in-stock-wrapper-view-script-js" src="https://nitea.test/wp-content/plugins/nitea-cars-in-stock/dist/blocks/cars-in-stock-wrapper/view.js"></script>
+    <script> function initVueApp(){ if (typeof window.createApp_cars_in_stock_wrapper === 'undefined') { return; } const vueProps = {"groupId":"g1","defaultConditions":["used"],"defaultBrands":[],"defaultFacilitySlugs":[],"companyMode":"all"}; const app = window.createApp_cars_in_stock_wrapper('#x', vueProps); } </script>`;
+  pages[page] = html;
+  const car = (id: number, title: string, fac: string, price: Record<string, number>, mil: number, extra: Record<string, unknown> = {}) => ({ ID: id, post_name: `p-${id}`, title: `${title} `, brand: { name: title.split(' ')[0], slug: title.split(' ')[0].toLowerCase() },
+    facility: { id: 1, name: fac === 'haninge' ? 'Haninge' : 'Sätra', slug: fac }, price: { cash_regular: 0, cash_campaign: 0, is_leasing: false, ...price },
+    specs: { model: title.split(' ')[1], model_year: '2019', mileage: mil, fuel_type: 'Bensin', gearbox: 'automat', registration_number: `ABC${id % 1000}` }, condition: 'used', created: '2026-11-13 18:01:47',
+    meta: { bodytype: 'Halvkombi', exkl_moms: 0, is_leasing: 'false' }, images: [{ url: `https://nitea.test/img/${id}.jpeg` }], ...extra });
+  pages['https://nitea.test/wp-content/plugins/nitea-cars-in-stock/api/cars/get.php?showAll=true&showType=model&condition=used'] = JSON.stringify({ success: true, total: 3, data: [
+    car(1, 'Mazda 2 Vision 1.5 Manuell 90hk', 'haninge', { cash_regular: 119000, cash_campaign: 114900 }, 9505, { specs: { model: '2', model_year: '2019', mileage: 9505, fuel_type: 'Bensin', gearbox: 'Manuell', registration_number: 'ABC1' } }),
+    car(2, 'Fiat 500e ICON 118hk', 'haninge', { cash_regular: 144900 }, 2100, { meta: { bodytype: 'Halvkombi', exkl_moms: 1, is_leasing: 'false' } }),
+    car(3, 'Kia Picanto 1.2 Automat', 'satra', { cash_regular: 99900 }, 7836)], filter_data: { facilities: [] } });
+  ok(dsn.detectDealerProvider(html) === 'niteacars', 'Torvalla : extension « nitea-cars-in-stock » reconnue (niteacars)');
+  const r = await dsn.fetchDealerStock(page);
+  const mazda = r.vehicles.find((v) => v.external_id === '1'), fiat = r.vehicles.find((v) => v.external_id === '2');
+  ok(r.vehicles.length === 2 && !r.vehicles.some((v) => v.external_id === '3') && r.warnings.some((w) => /haninge : 2 voitures sur 3/.test(w)),
+    'Torvalla : « ?anlaggningar=haninge » ne garde que les voitures de l\'agence de Haninge (2 sur 3)', r.warnings);
+  ok(mazda?.price === 114900 && mazda.km === 95050 && mazda.gearbox === 'Manuelle' && mazda.location === 'Haninge' && mazda.plate === 'ABC1' && mazda.url === 'https://nitea.test/bilar-i-lager/mazda/p-1'
+    && mazda.listed_at === '2026-11-13T18:01:47.000Z' && fiat?.title === 'Fiat 500e ICON 118hk · TVA récupérable' && fiat.gearbox === 'Automatique' && fiat.km === 21000,
+    'Torvalla : prix de campagne plus bas gardé, mil × 10, agence, plaque, fiche détail, TVA récupérable (« exkl_moms »)', [mazda?.price, mazda?.km, fiat?.title]);
+}
+
+console.log('\n=== SUÈDE (02/12) : KRONOBERGS / LAHOLMS BILAFFÄR, FRONTSPACE « kb » (kbcards), DÉFILEMENT « data-next » ===\n');
+{
+  const dsk = await import('../worker/dealerStock');
+  const sp = (l: string, v: string) => `<span class="kb-sp"><p class="l">${l}</p><p class="v">${v}</p></span>`;
+  const card = (slug: string, title: string, price: string, specs: string, badge = '') => `<a class="kb-card" href="/bilar-i-lager/${slug}"> <div class="kb-card__media"> <button type="button" class="kb-fav" data-kb-fav data-id="u-${slug}" data-title="${title}" hidden></button> ${badge} <div class="kb-slider" data-kb-slider> <div class="kb-slider__track"><img class="kb-slider__img" src="https://pro.bbcdn.test/${slug}?w=460"></div> </div> </div> <div class="kb-card__body"> <h2 class="kb-card__title">${title}</h2> <div class="kb-card__pricerow"> <div><p class="kb-price__label">Pris</p> ${price}</div><div> <p class="kb-price__label kb-price__label--fin">Finansiering</p> <p class="kb-fin__value">Från 3 238 <small> kr/mån</small></p> </div></div> <div class="kb-card__specs"> ${specs} </div> </div> </a>`;
+  const url = 'https://kb.test/bilar-i-lager';
+  pages[url] = `<div class="kb-chips"> <span class="kb-count">3 fordon</span></div><div class="kb-grid" data-kb-grid>${card('2019-volkswagen-amarok-19551018', 'Volkswagen Amarok Dubbelhytt Automat 3.0 V6 TDI 4Motion', '<p class="kb-price__value">279 200 SEK</p>', sp('Årtal', '2019') + sp('Mil', '19867') + sp('Bränsle', 'diesel') + sp('Finns i', 'Växjö'))
+    + card('2024-peugeot-308-18939110', 'Peugeot 308 GT 1.2 PureTech 130hk Aut', '<p class="kb-price__value is-sale">234 500 SEK</p><p class="kb-price__old">244 600 SEK</p>', sp('Årtal', '2024') + sp('Mil', '5850') + sp('Bränsle', 'bensin') + sp('Finns i', 'Ljungby'))}</div><div class="kb-infinite" data-kb-sentinel data-next="?page=2"></div>`;
+  pages[`${url}?page=2`] = `<div class="kb-grid" data-kb-grid>${card('2026-honda-hr-v-19500001', 'Honda HR-V e:HEV Advance', '<p class="kb-price__value">359 900 SEK</p>', sp('Årtal', '2026') + sp('Mil', '0') + sp('Bränsle', 'hybrid') + sp('Finns i', 'Växjö'))}</div>`;
+  ok(dsk.detectDealerProvider(pages[url]) === 'kbcards', 'Kronobergs / Laholms : cartes « kb-card » de Frontspace reconnues (kbcards)');
+  const r = await dsk.fetchDealerStock(url);
+  const am = r.vehicles.find((v) => v.external_id === '19551018'), pe = r.vehicles.find((v) => v.external_id === '18939110'), ho = r.vehicles.find((v) => v.external_id === '19500001');
+  ok(r.vehicles.length === 3 && r.declared === 3 && r.pages === 2 && r.warnings.length === 0, 'Kronobergs : 3 voitures, la 2e page par « data-next="?page=2" », sans avertissement', [r.vehicles.length, r.pages, r.warnings]);
+  ok(am?.price === 279200 && am.km === 198670 && am.year === 2019 && am.fuel === 'Diesel' && am.gearbox === 'Automatique' && am.location === 'Växjö' && am.url === 'https://kb.test/bilar-i-lager/2019-volkswagen-amarok-19551018'
+    && pe?.price === 234500 && pe.location === 'Ljungby' && ho?.body === 'neuve' && ho.km === 0,
+    'Kronobergs : mil × 10, énergie, boîte du titre, agence ; prix soldé (pas l\'ancien barré) ; 0 mil = neuve', [am?.km, pe?.price, ho?.body]);
+}
+
+console.log('\n=== SUÈDE (02/12) : KARLSKRONA BILCENTER, FLUX NEXT.JS « siteVehicles » (sitevehicles), TYPES DE LA PAGE SEULEMENT ===\n');
+{
+  const dsv = await import('../worker/dealerStock');
+  const veh = (id: string, type: string, title: string, extra: Record<string, unknown>) => ({ id, slug: `s-${id}`, href: `/fordon/s-${id}`, publishedDate: '2026-11-29T16:04:48+00:00', vehicleType: type, brand: title.split(' ')[0], title,
+    bodyType: 'Kombi', year: '2016', mileage: '13 330 mil', location: 'KARLSKRONA', price: '98 000 kr', priceAmount: 98000, monthlyPrice: '', isLeasing: false, isNew: false, isVat: false,
+    imageSrc: `https://pro.bbcdn.test/${id}`, registrationNumber: 'PAE971', gearBox: 'Manuell', fuel: 'Bensin', enginePower: '131 hk', attributes: { hp: 131, mileageKm: 133300, year: 2016, priceSek: 98000 }, ...extra });
+  const flight = `4:["$","main",null,{"children":[["$","section",null,{"vehicleTypes":["MC","Car"],"vehicles":[]}]],"siteVehicles":[{"id":"1","href":"/fordon/s-1","title":"x","price":"98 000 kr"}],"page":{"siteVehicles":${JSON.stringify([
+    veh('19560081', 'Car', 'Peugeot 3008 1.2 e-THP STYLE 130 hk', {}),
+    veh('19548062', 'Car', 'Mazda CX-6e EV 258 hk, 78 kWh, Takumi Plus', { isNew: true, mileage: '', attributes: { hp: 258, mileageKm: null, year: 2027, priceSek: 546800 }, priceAmount: 546800, gearBox: 'Automatisk', fuel: 'El', isVat: true }),
+    veh('19400000', 'TransportVehicle', 'Scania R560 6x2*4 Kylbil', { priceAmount: null, price: '' })])}}}]\n`;
+  const url = 'https://kb2.test/bilar';
+  pages[url] = `<!DOCTYPE html><html><body><div id="x"></div><script>self.__next_f.push([1,${JSON.stringify(flight)}])</script></body></html>`;
+  ok(dsv.detectDealerProvider(pages[url]) === 'sitevehicles', 'Karlskrona : flux Next.js avec « siteVehicles » reconnu (sitevehicles)');
+  const r = await dsv.fetchDealerStock(url);
+  const pg = r.vehicles.find((v) => v.external_id === '19560081'), cx = r.vehicles.find((v) => v.external_id === '19548062');
+  ok(r.vehicles.length === 2 && !r.vehicles.some((v) => v.external_id === '19400000') && r.warnings.some((w) => /types MC, Car : 2 véhicules sur 3/.test(w)),
+    'Karlskrona : seuls les types de la page (« vehicleTypes » MC, Car) — pas le camion de la page transport ; le tableau détaillé, pas le résumé', r.warnings);
+  ok(pg?.price === 98000 && pg.km === 133300 && pg.year === 2016 && pg.gearbox === 'Manuelle' && pg.plate === 'PAE971' && pg.power_ch === 131 && pg.location === 'Karlskrona' && pg.url === 'https://kb2.test/fordon/s-19560081'
+    && pg.listed_at === '2026-11-29T16:04:48.000Z' && cx?.body === 'neuve' && cx.km === null && cx.gearbox === 'Automatique' && cx.title.endsWith(' · TVA récupérable'),
+    'Karlskrona : prix, km (attributes.mileageKm), boîte, plaque, chevaux, agence, date ; neuve sans km ; TVA récupérable', [pg?.km, cx?.body, cx?.title]);
+}
+
 console.log('\n=== ALLEMAGNE (30/11) : FAHRZEUGBÖRSE OFFICIELLE SUZUKI (suzukide), PORTAIL → N° DE CONCESSION → VOITURES PAR 12 ===\n');
 {
   const dsd = await import('../worker/dealerStock');
