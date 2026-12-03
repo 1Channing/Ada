@@ -54,6 +54,9 @@ export async function computeCarteRelations(): Promise<{ changes: CarteClassific
   const deals = sales.error || txs.error ? new Map() : dealsByCarte(txs.rows, salesContacts, fiches.rows);
   const answered = new Set(msgs.rows.filter((m) => isRealAnswer({ direction: m.direction, classification: m.classification, auto_reply: m.auto_reply })).map((m) => m.thread_id));
   const replied = new Set(threads.rows.filter((t) => answered.has(t.id)).map((t) => t.network_contact_id));
+  // 03/12 : une vraie réponse à un e-mail de la Carte (lue par carteReplies.ts) établit « Discussion » comme un fil de Dana.
+  const carte = await all<{ contact_id: string }>('dossier_emails', 'contact_id', (q) => q.eq('direction', 'in').eq('classification', 'reponse').not('contact_id', 'is', null));
+  if (!carte.error) for (const r of carte.rows) replied.add(r.contact_id);
 
   const changes: CarteClassification[] = [];
   const counts: Record<string, number> = { partenaire: 0, discussion: 0, prospect: 0, donnees: 0 };

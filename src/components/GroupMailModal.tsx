@@ -26,6 +26,7 @@ import { queueContactEmail, listBatchEmails, uploadRelanceAttachment } from '../
 import { groupTemplate, mailLangOfCountry, MAIL_LANGS, MAIL_LANG_LABEL, MAIL_THEMES, MAIL_THEME_LABEL, MAIL_THEME_HINT, type MailLang, type MailTheme } from '../lib/mail/groupTemplates';
 import { KIND_LABEL, type NetworkContact, type ContactKind } from '../services/network';
 import { COUNTRY_NAMES } from '../data/cities';
+import { replySubject } from '../lib/agents/mail';
 
 type Draft = { subject: string; body: string; lang: MailLang; theme: MailTheme; translation?: string | null; translatedOf?: string; alertes?: string[] };
 
@@ -38,7 +39,10 @@ function defaultLang(kind: ContactKind, members: NetworkContact[]): MailLang {
 }
 
 /** 27/11 (Channing : « envoyer un mail de prospection directement depuis la fiche client ») : la même fenêtre, pour une seule fiche. */
-export function GroupMailModal({ contacts, scope, onClose }: { contacts: NetworkContact[]; scope: string; onClose: () => void }) {
+/** RELANCE DANS LE FIL (03/12, Channing : « une fois ces 3 jours passés, une petite relance possible ») : `replyTo` =
+ *  l'e-mail précédent de la fiche ; la fenêtre s'ouvre sur le modèle Relance, objet « Re: … », et le worker empile
+ *  l'envoi sous le premier e-mail chez le destinataire (In-Reply-To, même fil Gmail). */
+export function GroupMailModal({ contacts, scope, onClose, replyTo }: { contacts: NetworkContact[]; scope: string; onClose: () => void; replyTo?: { id: string; subject: string } | null }) {
   const single = contacts.length === 1 ? contacts[0] : null;
   const { userId, email, displayName } = useAuth();
   // DESTINATAIRE = LE DÉCISIONNAIRE (27/11) : parmi l'adresse de la fiche et ses personnes, l'acheteur VO d'abord, puis le
@@ -59,7 +63,9 @@ export function GroupMailModal({ contacts, scope, onClose }: { contacts: Network
       const members = withMail.filter((c) => c.kind === k);
       if (members.length === 0) continue;
       const lang = defaultLang(k, members);
-      d[k] = { ...groupTemplate('achat', k, lang), lang, theme: 'achat' };
+      d[k] = replyTo
+        ? { ...groupTemplate('relance', k, lang), subject: replySubject(replyTo.subject), lang, theme: 'relance' }
+        : { ...groupTemplate('achat', k, lang), lang, theme: 'achat' };
     }
     return d;
   });
@@ -154,7 +160,7 @@ export function GroupMailModal({ contacts, scope, onClose }: { contacts: Network
       const d = drafts[c.kind] as Draft;
       const to = recipientOf(c)?.email ?? '';
       if (!to) continue;
-      const r = await queueContactEmail({ contactId: c.id, batchId, to, subject: render(d.subject, c), body: render(d.body, c), senderEmail: email, senderName: displayName || null, sentBy: userId, attachments });
+      const r = await queueContactEmail({ contactId: c.id, batchId, to, subject: render(d.subject, c), body: render(d.body, c), senderEmail: email, senderName: displayName || null, sentBy: userId, attachments, replyToId: replyTo?.id ?? null });
       if (r.error) { setError(r.error); break; }
       rows.push({ id: r.id!, to_email: to, status: 'queued', error: null });
     }
@@ -172,7 +178,7 @@ export function GroupMailModal({ contacts, scope, onClose }: { contacts: Network
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between px-5 py-4 border-b border-slate-200">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2"><Mail className="w-5 h-5 text-brand-ocean" /> {single ? `E-mail à ${single.name}` : 'Relance groupée'}</h2>
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2"><Mail className="w-5 h-5 text-brand-ocean" /> {single ? (replyTo ? `Relance à ${single.name}` : `E-mail à ${single.name}`) : 'Relance groupée'}</h2>
             <p className="text-xs text-slate-500 mt-0.5">{scope} · {withMail.length} contact{withMail.length > 1 ? 's' : ''} avec une adresse{contacts.length > withMail.length ? ` (${contacts.length - withMail.length} sans adresse, hors envoi)` : ''}. <span className="font-medium text-slate-700">Un e-mail séparé par destinataire : personne ne voit les autres</span> (ni en copie, ni en Cci — chaque message n'a qu'une adresse). Expéditeur : <span className="font-medium text-slate-700">{email ?? '—'}</span> (le compte connecté, vérifié par le serveur). Ta signature (image de Mon compte, et signature Gmail) est ajoutée sous chaque e-mail.</p>
           </div>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"><X className="w-5 h-5" /></button>

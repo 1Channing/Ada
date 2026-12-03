@@ -40,14 +40,61 @@ export async function queueContactEmail(input: {
   contactId: string; batchId: string; to: string; subject: string; body: string; senderEmail: string; senderName: string | null; sentBy: string | null;
   /** 26/11 : PDF joints à chaque e-mail de la relance (déposés par uploadRelanceAttachment). */
   attachments?: Array<{ path: string; name?: string }>;
+  /** 03/12 : relance sous un e-mail précédent de la fiche (même fil chez le destinataire). */
+  replyToId?: string | null;
 }): Promise<{ id: string | null; error: string | null }> {
-  const { data, error } = await untyped.from('dossier_emails').insert({
+  const row = {
     transaction_id: null, contact_id: input.contactId, batch_id: input.batchId, kind: 'relance_contact',
     to_email: input.to.trim(), subject: input.subject.trim(), body: input.body, attachments: input.attachments ?? [],
     sender_email: input.senderEmail, sender_name: input.senderName, sent_by: input.sentBy,
-  }).select('id').single();
+  };
+  let { data, error } = await untyped.from('dossier_emails').insert(input.replyToId ? { ...row, reply_to_id: input.replyToId } : row).select('id').single();
+  // Colonne reply_to_id absente (SQL du 03/12 pas encore collé) : l'e-mail part quand même, hors fil.
+  if (error && input.replyToId && /reply_to_id/.test(error.message)) ({ data, error } = await untyped.from('dossier_emails').insert(row).select('id').single());
   if (error) return { id: null, error: /contact_id|batch_id|null value in column "transaction_id"|schema cache/i.test(error.message) ? 'Relance groupée : colle le SQL du 07/11 (relance_contacts).' : error.message };
   return { id: (data as { id: string }).id, error: null };
+}
+
+/** ÉCHANGES D'UNE FICHE (03/12) : les deux sens, du plus récent au plus ancien — envois de la Carte (et ceux faits à la
+ *  main depuis Gmail dans ces fils), réponses lues par le worker. Avant le SQL du 03/12 : les envois seulement. */
+export interface ContactExchange {
+  id: string; direction: 'in' | 'out'; kind: string; classification: string | null; to_email: string; from_email: string | null; from_name: string | null;
+  subject: string; body: string; status: string; error: string | null; sent_at: string | null; received_at: string | null; created_at: string; sender_name: string | null; sent_by: string | null;
+}
+const EXCHANGE_COLS = 'id, direction, kind, classification, to_email, from_email, from_name, subject, body, status, error, sent_at, received_at, created_at, sender_name, sent_by';
+const LEGACY_COLS = 'id, kind, to_email, subject, body, status, error, sent_at, created_at, sender_name, sent_by';
+const legacy = (r: Record<string, unknown>): ContactExchange => ({ direction: 'out', classification: null, from_email: null, from_name: null, received_at: null, ...r } as ContactExchange);
+export async function listContactExchanges(contactId: string): Promise<ContactExchange[]> {
+  const { data, error } = await untyped.from('dossier_emails').select(EXCHANGE_COLS).eq('contact_id', contactId).order('created_at', { ascending: false }).limit(60);
+  if (error && /direction|classification|received_at|from_email/.test(error.message)) {
+    const { data: d } = await untyped.from('dossier_emails').select(LEGACY_COLS).eq('contact_id', contactId).order('created_at', { ascending: false }).limit(60);
+    return ((d ?? []) as Record<string, unknown>[]).map(legacy);
+  }
+  return (data ?? []) as ContactExchange[];
+}
+
+/** TOUS LES ÉCHANGES DE LA CARTE (03/12, toute l'équipe voit tout) : lignes légères des 90 derniers jours, pour l'état de
+ *  chaque fiche (Contacté · J-n, À relancer, A répondu) et les puces de la liste. */
+export interface ExchangeLite { id: string; contact_id: string; direction: 'in' | 'out'; classification: string | null; status: string; sent_at: string | null; received_at: string | null; created_at: string; sent_by: string | null }
+export async function listCarteExchanges(): Promise<Map<string, ExchangeLite[]>> {
+  const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
+  const out = new Map<string, ExchangeLite[]>();
+  let from = 0;
+  for (let page = 0; page < 10; page++) {
+    let { data, error } = await untyped.from('dossier_emails').select('id, contact_id, direction, classification, status, sent_at, received_at, created_at, sent_by')
+      .not('contact_id', 'is', null).gte('created_at', since).order('created_at', { ascending: false }).order('id').range(from, from + 999);
+    if (error && /direction|classification|received_at/.test(error.message)) {
+      ({ data, error } = await untyped.from('dossier_emails').select('id, contact_id, status, sent_at, created_at, sent_by')
+        .not('contact_id', 'is', null).gte('created_at', since).order('created_at', { ascending: false }).order('id').range(from, from + 999));
+      data = ((data ?? []) as Record<string, unknown>[]).map((r) => ({ direction: 'out', classification: null, received_at: null, ...r }));
+    }
+    if (error) break;
+    const rows = (data ?? []) as ExchangeLite[];
+    for (const r of rows) { const l = out.get(r.contact_id); if (l) l.push(r); else out.set(r.contact_id, [r]); }
+    if (rows.length < 1000) break;
+    from += 1000;
+  }
+  return out;
 }
 
 /** PIÈCE JOINTE D'UNE RELANCE GROUPÉE (26/11, Channing : « j'aimerais pouvoir ajouter un PDF aux mails ») : déposée une

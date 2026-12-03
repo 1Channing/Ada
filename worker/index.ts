@@ -26,6 +26,7 @@ import { startSiteLeads } from './siteLeads';
 import { startFyc } from './fyc';
 import { startPurchaseInvoices } from './purchaseInvoices';
 import { startFeedbackNotifier } from './feedbackNotifier';
+import { startCarteReplies } from './carteReplies';
 import { registerAgentRoutes, startAgents } from './agents';
 import { aiStatus } from './agents/claude';
 import { runDealerStock, failStaleStockRuns } from './dealerStock';
@@ -743,6 +744,7 @@ app.listen(PORT, "0.0.0.0", () => {
     startPurchaseInvoices();
     // Signalements traités (02/12) : un mot d'Ada à l'auteur, depuis sa boîte.
     startFeedbackNotifier();
+    startCarteReplies();
     // Boîtes d'Ada et Dana (16/10) : envois validés et synchro Gmail.
     startAgents();
     // Preuve de marché modèle × carburant : première moisson dès que la

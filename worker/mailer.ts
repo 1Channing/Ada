@@ -27,15 +27,21 @@ export const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
  *  envoyés en son nom depuis Ada. Demande un droit de plus dans la délégation domaine ; sans lui, l'envoi
  *  part sans signature (fail-open) et worker_logs le dit une fois par adresse. */
 export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic';
+/** LECTURE DES RÉPONSES (03/12, Carte → échanges) : le worker relit les fils que l'ADA a ouverts dans la boîte de
+ *  l'expéditeur — droit en lecture à accorder dans Google Admin, même délégation. Sans lui : aucune réponse lue,
+ *  worker_logs le dit une fois par adresse, les envois ne changent pas. */
+export const GMAIL_READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 const SIGNATURE_TTL_MS = 30 * 60 * 1000;
 const SIGNATURE_IMAGE_TTL_MS = 60 * 1000;
 const signatureCache = new Map<string, { html: string | null; at: number }>();
 
-interface Creds { client_email: string; private_key: string; client_id?: string }
+export interface Creds { client_email: string; private_key: string; client_id?: string }
 interface Attachment { path: string; name?: string }
 interface QueuedMail {
   id: string; to_email: string; subject: string; body: string; attachments: Attachment[];
   sender_email: string; sender_name: string | null; sent_by: string | null;
+  /** 03/12 : relance sous un e-mail précédent (même fil Gmail, In-Reply-To). */
+  reply_to_id?: string | null;
 }
 // relances/ (26/11) : PDF joints aux relances groupées de la Carte.
 const ALLOWED_PREFIXES = ['transactions/', 'dossiers/', 'contacts/', 'relances/', 'achats/'];
@@ -58,13 +64,50 @@ export async function sendPlainMail(creds: Creds, mail: { from: string; fromName
   return sendOne(creds, { id: '', to_email: mail.to, subject: mail.subject, body: mail.body, attachments: [], sender_email: mail.from, sender_name: mail.fromName ?? null, sent_by: null }, mail.headers, false, mail.signatureImage ?? null);
 }
 
+/** Le mail sous lequel une relance s'empile (03/12). */
+async function parentMail(id: string): Promise<{ sender_email: string; gmail_thread_id: string | null; rfc_message_id: string | null } | null> {
+  const { data } = await supabase.from('dossier_emails').select('sender_email, gmail_thread_id, rfc_message_id').eq('id', id).maybeSingle();
+  return (data as { sender_email: string; gmail_thread_id: string | null; rfc_message_id: string | null } | null) ?? null;
+}
+
+/** Le Message-ID d'un e-mail envoyé (lecture en métadonnées, droit gmail.readonly) ; null sans le droit — jamais bloquant. */
+async function messageIdOf(creds: Creds, sender: string, gmailId: string): Promise<string | null> {
+  try {
+    const token = await gmailToken(creds, sender, GMAIL_READ_SCOPE);
+    const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(gmailId)}?format=metadata&metadataHeaders=Message-ID`, { headers: { authorization: `Bearer ${token}` } });
+    const j = (await res.json()) as { payload?: { headers?: Array<{ name?: string; value?: string }> } };
+    return (j.payload?.headers ?? []).find((h) => (h.name ?? '').toLowerCase() === 'message-id')?.value?.trim() || null;
+  } catch { return null; }
+}
+
+/** La file sans la colonne reply_to_id (avant le SQL du 03/12) : même envoi, sans fil. */
+async function tickLegacy(creds: Creds): Promise<void> {
+  const { data } = await supabase.from('dossier_emails')
+    .select('id, to_email, subject, body, attachments, sender_email, sender_name, sent_by')
+    .eq('status', 'queued').order('created_at', { ascending: true }).limit(5);
+  for (const m of (data ?? []) as unknown as QueuedMail[]) {
+    const { data: claimed } = await supabase.from('dossier_emails').update({ status: 'sending', sent_at: new Date().toISOString() } as never).eq('id', m.id).eq('status', 'queued').select('id');
+    if (!claimed || (claimed as unknown[]).length === 0) continue;
+    try {
+      if (!m.sent_by) throw new Error('expéditeur inconnu (sent_by vide) — envoi refusé');
+      const { data: u } = await supabase.auth.admin.getUserById(m.sent_by);
+      if ((u?.user?.email ?? '').trim().toLowerCase() !== m.sender_email.trim().toLowerCase()) throw new Error(`expéditeur ${m.sender_email} ≠ compte connecté — envoi refusé`);
+      for (const a of m.attachments ?? []) if (!ALLOWED_PREFIXES.some((p) => a.path.startsWith(p)) || a.path.includes('..')) throw new Error(`pièce jointe hors du dossier refusée : ${a.path}`);
+      const { id, threadId } = await sendOne(creds, m, {}, true);
+      await supabase.from('dossier_emails').update({ status: 'sent', sent_at: new Date().toISOString(), gmail_message_id: id, gmail_thread_id: threadId, error: null } as never).eq('id', m.id);
+    } catch (e) {
+      await supabase.from('dossier_emails').update({ status: 'failed', error: (e instanceof Error ? e.message : String(e)).slice(0, 1000) } as never).eq('id', m.id);
+    }
+  }
+}
+
 export function startMailer(): void {
   const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
   if (!raw) { console.log('[MAIL] en attente de GOOGLE_SERVICE_ACCOUNT_JSON — envoi d\'e-mails inactif'); return; }
   const creds = mailCreds();
   if (!creds) { console.warn('[MAIL] GOOGLE_SERVICE_ACCOUNT_JSON illisible — envoi inactif'); return; }
   // Visible dans worker_logs : ce qu'il faut autoriser dans Google Admin.
-  console.warn(`[MAIL] compte de service ${creds.client_email} — client_id ${creds.client_id ?? '(absent du JSON)'} : à autoriser dans Google Admin → Sécurité → Contrôle des API → Délégation au niveau du domaine, avec les droits ${GMAIL_SCOPE} et ${GMAIL_SETTINGS_SCOPE} (signature)`);
+  console.warn(`[MAIL] compte de service ${creds.client_email} — client_id ${creds.client_id ?? '(absent du JSON)'} : à autoriser dans Google Admin → Sécurité → Contrôle des API → Délégation au niveau du domaine, avec les droits ${GMAIL_SCOPE}, ${GMAIL_SETTINGS_SCOPE} (signature) et ${GMAIL_READ_SCOPE} (réponses de la Carte)`);
   setInterval(() => void tick(creds), POLL_MS);
   setTimeout(() => void tick(creds), 15_000);
   console.log('[MAIL] boucle d\'envoi active (poll 20 s)');
@@ -81,9 +124,14 @@ async function tick(creds: Creds): Promise<void> {
       .update({ status: 'failed', error: 'Envoi interrompu par un redémarrage du worker — non renvoyé pour éviter un doublon. Vérifie ta boîte « Messages envoyés » avant de réessayer.' } as never)
       .eq('status', 'sending').lt('sent_at', new Date(Date.now() - STUCK_MS).toISOString());
     const { data, error } = await supabase.from('dossier_emails')
-      .select('id, to_email, subject, body, attachments, sender_email, sender_name, sent_by')
+      .select('id, to_email, subject, body, attachments, sender_email, sender_name, sent_by, reply_to_id')
       .eq('status', 'queued').order('created_at', { ascending: true }).limit(5);
-    if (error) { if (!/does not exist|schema cache/i.test(error.message)) console.warn(`[MAIL] lecture de la file impossible: ${error.message}`); return; }
+    if (error) {
+      // Colonne reply_to_id absente (SQL du 03/12 pas encore collé) : la file marche sans le fil.
+      if (/reply_to_id/.test(error.message)) return tickLegacy(creds);
+      if (!/does not exist|schema cache/i.test(error.message)) console.warn(`[MAIL] lecture de la file impossible: ${error.message}`);
+      return;
+    }
     for (const m of (data ?? []) as unknown as QueuedMail[]) {
       // RÉSERVATION : seule la mise à jour queued → sending qui touche la
       // ligne autorise l'envoi. Deux workers (redéploiement) ne peuvent pas
@@ -103,8 +151,14 @@ async function tick(creds: Creds): Promise<void> {
         for (const a of m.attachments ?? []) {
           if (!ALLOWED_PREFIXES.some((p) => a.path.startsWith(p)) || a.path.includes('..')) throw new Error(`pièce jointe hors du dossier refusée : ${a.path}`);
         }
-        const { id, threadId } = await sendOne(creds, m, {}, true);
-        await supabase.from('dossier_emails').update({ status: 'sent', sent_at: new Date().toISOString(), gmail_message_id: id, gmail_thread_id: threadId, error: null } as never).eq('id', m.id);
+        // RELANCE DANS LE FIL (03/12) : In-Reply-To / References du mail précédent, et le fil Gmail quand c'est la
+        // même boîte qui écrit — chez le destinataire, la relance s'empile sous le premier e-mail.
+        const parent = m.reply_to_id ? await parentMail(m.reply_to_id) : null;
+        const headers: Record<string, string> = parent?.rfc_message_id ? { 'In-Reply-To': parent.rfc_message_id, References: parent.rfc_message_id } : {};
+        const threadId = parent && parent.sender_email.toLowerCase() === m.sender_email.toLowerCase() ? parent.gmail_thread_id : null;
+        const sent = await sendOne(creds, m, headers, true, null, threadId);
+        const rfc = await messageIdOf(creds, m.sender_email, sent.id);
+        await supabase.from('dossier_emails').update({ status: 'sent', sent_at: new Date().toISOString(), gmail_message_id: sent.id, gmail_thread_id: sent.threadId, rfc_message_id: rfc, error: null } as never).eq('id', m.id);
         console.warn(`[MAIL] envoyé : « ${m.subject} » → ${m.to_email} de ${m.sender_email} (${(m.attachments ?? []).length} pièce(s))`);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -118,8 +172,8 @@ async function tick(creds: Creds): Promise<void> {
   } finally { running = false; }
 }
 
-/** Jeton Gmail au nom de `sub` (délégation domaine). */
-async function gmailToken(creds: Creds, sub: string, scope: string = GMAIL_SCOPE): Promise<string> {
+/** Jeton Gmail au nom de `sub` (délégation domaine). Exporté (03/12) pour la lecture des réponses de la Carte. */
+export async function gmailToken(creds: Creds, sub: string, scope: string = GMAIL_SCOPE): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: creds.client_email, sub, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })}`;
@@ -181,7 +235,7 @@ export async function signatureImage(sender: string): Promise<{ bytes: Buffer; t
   return img;
 }
 
-async function sendOne(creds: Creds, m: QueuedMail, extraHeaders: Record<string, string> = {}, withSignature = false, ownImage: { bytes: Buffer; type: string } | null = null): Promise<{ id: string; threadId: string }> {
+async function sendOne(creds: Creds, m: QueuedMail, extraHeaders: Record<string, string> = {}, withSignature = false, ownImage: { bytes: Buffer; type: string } | null = null, threadId: string | null = null): Promise<{ id: string; threadId: string }> {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.to_email)) throw new Error(`destinataire invalide : « ${m.to_email} »`);
   const token = await gmailToken(creds, m.sender_email);
   const attachments: MimeAttachment[] = [];
@@ -198,7 +252,7 @@ async function sendOne(creds: Creds, m: QueuedMail, extraHeaders: Record<string,
   const mime = buildMime({ from: m.sender_email, fromName: m.sender_name, to: m.to_email, subject: m.subject, body: m.body, signatureHtml, signatureImage: sigImage, attachments, headers: extraHeaders });
   const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ raw: Buffer.from(mime).toString('base64url') }),
+    body: JSON.stringify({ raw: Buffer.from(mime).toString('base64url'), ...(threadId ? { threadId } : {}) }),
   });
   const j = (await res.json()) as { id?: string; threadId?: string; error?: { message?: string } };
   if (!res.ok || !j.id) throw new Error(`Gmail ${res.status} : ${j.error?.message ?? 'envoi refusé'}`);
