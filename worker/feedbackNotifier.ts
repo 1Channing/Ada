@@ -56,7 +56,7 @@ async function tick(): Promise<void> {
         const acc = await accountOf(f.author);
         if (!acc) { console.warn(`[SIGNALEMENT] « ${f.author} » : aucun compte à ce nom, pas de mail`); continue; }
         const mail = feedbackDoneMail(f, acc.firstName);
-        const how = ada ? await sendInternal(creds, { mailbox: ada.mailbox, display_name: ada.display_name }, acc.email, mail, 'signalement') : 'aucune';
+        const how = ada ? await sendInternal(creds, { agent: ada.agent, mailbox: ada.mailbox, display_name: ada.display_name }, acc.email, mail, 'signalement') : 'aucune';
         console.warn(`[SIGNALEMENT] mot d'Ada envoyé à ${acc.email} (${how}) : « ${mail.subject} »`);
       } catch (e) {
         console.warn(`[SIGNALEMENT] ${f.id} : ${e instanceof Error ? e.message : String(e)}`);

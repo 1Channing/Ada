@@ -152,7 +152,7 @@ export async function maybeSendRecap(a: AiAgent, now = new Date()): Promise<'env
   let agentBoxOk = true;
   for (const r of to) {
     try {
-      const how = await sendInternal(creds, a, r, mail, 'bilan', agentBoxOk);
+      const how = await sendInternal(creds, a, r, mail, 'bilan', agentBoxOk, false);
       sent++;
       if (how === 'soi') { agentBoxOk = false; fromSelf++; }
     } catch { failed.push(r); }

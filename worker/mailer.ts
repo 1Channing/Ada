@@ -54,8 +54,8 @@ export function mailCreds(): Creds | null {
  *  sans pièce jointe — rappels (12/10), bilan du jour des agentes (18/10, avec
  *  son en-tête interne). Mêmes refus que les dossiers : hors domaine, Google
  *  refuse le jeton et l'erreur remonte telle quelle. */
-export async function sendPlainMail(creds: Creds, mail: { from: string; fromName?: string | null; to: string; subject: string; body: string; headers?: Record<string, string> }): Promise<{ id: string; threadId: string }> {
-  return sendOne(creds, { id: '', to_email: mail.to, subject: mail.subject, body: mail.body, attachments: [], sender_email: mail.from, sender_name: mail.fromName ?? null, sent_by: null }, mail.headers);
+export async function sendPlainMail(creds: Creds, mail: { from: string; fromName?: string | null; to: string; subject: string; body: string; headers?: Record<string, string>; signatureImage?: { bytes: Buffer; type: string } | null }): Promise<{ id: string; threadId: string }> {
+  return sendOne(creds, { id: '', to_email: mail.to, subject: mail.subject, body: mail.body, attachments: [], sender_email: mail.from, sender_name: mail.fromName ?? null, sent_by: null }, mail.headers, false, mail.signatureImage ?? null);
 }
 
 export function startMailer(): void {
@@ -181,7 +181,7 @@ export async function signatureImage(sender: string): Promise<{ bytes: Buffer; t
   return img;
 }
 
-async function sendOne(creds: Creds, m: QueuedMail, extraHeaders: Record<string, string> = {}, withSignature = false): Promise<{ id: string; threadId: string }> {
+async function sendOne(creds: Creds, m: QueuedMail, extraHeaders: Record<string, string> = {}, withSignature = false, ownImage: { bytes: Buffer; type: string } | null = null): Promise<{ id: string; threadId: string }> {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.to_email)) throw new Error(`destinataire invalide : « ${m.to_email} »`);
   const token = await gmailToken(creds, m.sender_email);
   const attachments: MimeAttachment[] = [];
@@ -193,7 +193,8 @@ async function sendOne(creds: Creds, m: QueuedMail, extraHeaders: Record<string,
     attachments.push({ name, type, bytes: Buffer.from(await data.arrayBuffer()) });
   }
   const signatureHtml = withSignature ? await gmailSignature(creds, m.sender_email) : null;
-  const sigImage = withSignature ? await signatureImage(m.sender_email) : null;
+  // 03/12 : une image imposée (la signature avec logo d'Ada ou Dana sur leurs mails internes) prime sur celle du compte.
+  const sigImage = ownImage ?? (withSignature ? await signatureImage(m.sender_email) : null);
   const mime = buildMime({ from: m.sender_email, fromName: m.sender_name, to: m.to_email, subject: m.subject, body: m.body, signatureHtml, signatureImage: sigImage, attachments, headers: extraHeaders });
   const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },

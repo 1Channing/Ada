@@ -12,6 +12,10 @@ ok(reminderLink('/carte', id) === '/carte' && reminderLink(null, null) === '/' &
 const m = feedbackDoneMail({ author: 'léopold', kind: 'suggestion', message: 'Je trouverais intéressant que le lien ouvre la Négociation.', created_at: '2026-12-02T12:31:55Z', resolution: 'C\'est en ligne : le lien ouvre la négociation, notes dépliées.', resolved_by: 'Channing' }, 'Léopold');
 ok(m.subject === 'ADA : suggestion du 02/12/2026 traitée' && /^Bonjour Léopold,/.test(m.body) && /traitée par Channing/.test(m.body) && /C'est en ligne/.test(m.body) && /— Ada$/.test(m.body), 'mot d\'Ada : objet, prénom, qui a traité, réponse, signature', m);
 const n = feedbackDoneMail({ author: 'antoine', kind: 'probleme', message: 'x', created_at: '2026-11-26T08:17:00Z', resolution: null, resolved_by: null }, null);
-ok(/^Bonjour antoine,/.test(n.body) && /problème signalé du 26\/11\/2026 dans ADA a été traité :/.test(n.body) && !/\n\n\n/.test(n.body), 'sans prénom ni réponse : nom d\'auteur, texte sans trou');
+ok(/^Bonjour antoine,/.test(n.body) && /Ton problème signalé du 26\/11\/2026 dans ADA a été traité :/.test(n.body) && !/\n\n\n/.test(n.body), 'sans prénom ni réponse : nom d\'auteur, texte sans trou');
+// 03/12 (Channing : « c'est pas ta suggestion plutôt ? ») : l'accord suit le genre du nom.
+ok(/\nTa suggestion du 02\/12\/2026 dans ADA a été traitée/.test(m.body), '« Ta suggestion … traitée »', m.body);
+const q = feedbackDoneMail({ author: 'x', kind: 'question', message: 'x', created_at: '2026-12-03T08:00:00Z', resolution: null, resolved_by: null }, null);
+ok(/\nTa question du 03\/12\/2026 dans ADA a été traitée :/.test(q.body) && q.subject.endsWith('traitée'), '« Ta question … traitée »', q);
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

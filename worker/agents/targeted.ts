@@ -64,7 +64,7 @@ async function mailLauncher(a: AiAgent, userId: string | null, input: ResearchMa
   }
   const mail = researchMail(input);
   try {
-    const how = await sendInternal(creds, a, to, mail, 'recherche');
+    const how = await sendInternal(creds, a, to, mail, 'recherche', true, false);
     await journal({ agent: a.agent, actor: 'systeme', kind: 'recherche_bilan', summary: `Bilan de la recherche envoyé à ${to}${how === 'soi' ? ' (depuis sa propre adresse)' : ''}`, details: { objet: mail.subject } });
   } catch (e) {
     await journal({ agent: a.agent, actor: 'systeme', kind: 'recherche_bilan', summary: `Bilan de la recherche non envoyé à ${to} : ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}` });
