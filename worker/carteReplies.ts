@@ -84,6 +84,8 @@ async function tick(): Promise<void> {
     }
     const tokens = new Map<string, string>();
     let imported = 0;
+    let seen = 0; // messages présents dans les fils relus (les nôtres compris) : preuve que la lecture marche
+    let missing = 0;
     for (const r of list) {
       const box = r.sender_email.toLowerCase();
       if (refused.has(box)) continue;
@@ -97,7 +99,7 @@ async function tick(): Promise<void> {
       }
       try {
         const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(r.gmail_thread_id)}?format=full`, { headers: { authorization: `Bearer ${token}` } });
-        if (res.status === 404) continue; // fil supprimé côté Gmail
+        if (res.status === 404) { missing++; continue; } // fil supprimé côté Gmail
         const j = (await res.json()) as { messages?: GmailMessage[]; error?: { message?: string; status?: string } };
         if (!res.ok) {
           if (res.status === 403) { refused.add(box); console.warn(`[CARTE] lecture refusée pour ${box} (${j.error?.message ?? res.status}) — droit ${GMAIL_READ_SCOPE} à accorder`); }
@@ -105,6 +107,7 @@ async function tick(): Promise<void> {
           continue;
         }
         for (const m of j.messages ?? []) {
+          seen++;
           if (known.has(m.id)) continue;
           if (await importOne(r, box, m)) { known.add(m.id); imported++; }
         }
@@ -113,7 +116,7 @@ async function tick(): Promise<void> {
       }
     }
     // La première lecture après un démarrage se dit toujours (preuve que le droit de lecture marche) ; ensuite, seulement quand il y a du nouveau.
-    if (imported || firstPass) console.warn(`[CARTE] ${imported} message(s) rangé(s) — ${list.length} fil(s) relu(s) dans ${tokens.size} boîte(s)${refused.size ? `, ${refused.size} boîte(s) sans droit de lecture` : ''}`);
+    if (imported || firstPass) console.warn(`[CARTE] ${imported} message(s) rangé(s) — ${list.length} fil(s) relu(s) dans ${tokens.size} boîte(s), ${seen} message(s) vu(s)${missing ? `, ${missing} fil(s) introuvable(s)` : ''}${refused.size ? `, ${refused.size} boîte(s) sans droit de lecture` : ''}`);
     firstPass = false;
   } finally { running = false; }
 }
