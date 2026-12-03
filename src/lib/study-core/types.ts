@@ -40,6 +40,8 @@ export interface ScrapedListing {
   // not the site's opaque URL code.
   gearbox?: string | null;
   powerDin?: number | null;
+  /** Puissance lue dans le TEXTE du site (version), indicative : sert aux garde-fous d'étude, jamais aux observations (03/12). */
+  powerDinText?: number | null;
   doors?: number | null;
   seats?: number | null;
   color?: string | null;

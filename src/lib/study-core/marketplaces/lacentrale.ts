@@ -43,6 +43,7 @@ import { genericSeller, probeSellerShape } from '../parsers/seller';
 import { resolveYearRange } from './urlTemplate';
 import { modelFamilyKey, seriesFamilyKey } from '../business-logic';
 import { bodyLabel } from '../bodyTypes';
+import { powerFromVersionText } from '../studyFilters';
 
 const URL_TEMPLATE = 'https://www.lacentrale.fr/listing?makesModelsCommercialNames={brand}%3A%3A{model}&yearMin={yearFrom}&yearMax={yearTo}&mileageMax={mileage}&sortBy=priceAsc';
 
@@ -248,6 +249,9 @@ function parseSearchResults(html: string): ScrapedListing[] {
       // TOLÉRANTE sur le hit principal). ratedHorsePower = CV FISCAUX,
       // jamais lu comme puissance.
       powerDin: Number.isFinite(powerDin) && powerDin > 0 ? powerDin : null,
+      // 03/12 : le site n'a JAMAIS porté powerDIN sur ses cartes (400/400 observations à null) et ignore
+      // powerDINMin= en URL — la puissance se lit dans la version (« 2.5 HYBRIDE 222 AWD-I »), indicative.
+      powerDinText: powerFromVersionText(v.version),
       doors: Number.isFinite(Number(v.doors)) && Number(v.doors) > 0 ? Number(v.doors) : null,
       color: v.externalColor?.trim() || null,
       vehicleType: v.category?.trim() || null,

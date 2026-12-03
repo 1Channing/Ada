@@ -28,6 +28,7 @@ import { allSiteAdapters } from '../src/lib/study-core/marketplaces';
 import type { SiteKey } from '../src/lib/linkgen/types';
 import { brandKey, canonKey, brandKeysForQuery, refModelKey } from '../src/services/marketData';
 import { canonicalizeGearbox, canonicalizeFuel, refineFuelToken } from '../src/lib/study-core/ingestion';
+import { CRITERIA_TO_TOKEN, fuelContradiction, fuelTokenContradiction } from '../src/lib/study-core/studyFilters';
 import { canonicalizeBody } from '../src/lib/study-core/bodyTypes';
 import { isDamagedVehicleText, structuredModelMatchesListing, trimMatchesText } from '../src/lib/study-core/business-logic';
 import { archiveOldObservations, recordTruthGap, refreshDashboards, runTruthSweep, capped } from './dashboards';
@@ -60,12 +61,6 @@ const MAX_LISTINGS_PRECISE = 150;
 const MIN_PRICE_EUR = 1000;
 const REAL_DROP_EUR = 100;      // en dessous : bruit d'arrondi, pas une baisse
 const TZ = 'Europe/Paris';
-
-// Critère ADA → jeton carburant canonique des observations MI.
-const CRITERIA_TO_TOKEN: Record<string, string> = {
-  ELECTRIQUE: 'electric', ESSENCE: 'petrol', DIESEL: 'diesel',
-  HYBRIDE: 'hybrid', PLUG_IN_HYBRID: 'phev', GPL: 'lpg',
-};
 
 interface SearchRow {
   id: string; user_id: string; label: string;
@@ -379,7 +374,7 @@ async function scrapeCountry(
     // Automaat). Boîte illisible = conservée (fail-open : on n'écarte que
     // sur une contradiction LUE). Le snapshot MI ci-dessus garde TOUT :
     // on stocke fidèlement, on filtre la lecture.
-    let listings = (result.listings ?? []) as Array<{ gearbox?: string | null; powerDin?: number | null }>;
+    let listings = (result.listings ?? []) as Array<{ gearbox?: string | null; powerDin?: number | null; powerDinText?: number | null }>;
     if (s.gearbox) {
       const wanted = canonicalizeGearbox(s.gearbox);
       if (wanted) {
@@ -451,11 +446,24 @@ async function scrapeCountry(
     }
     // Puissance min : post-filtre DUR même si le site a ignoré le paramètre.
     // Puissance illisible = conservée (fail-open, même règle que la boîte).
+    // 03/12 : à défaut de puissance structurée, celle lue dans le texte de la
+    // version (La Centrale, qui ignore powerDINMin= et ne structure rien).
     if (s.power_min != null) {
       const before = listings.length;
-      listings = listings.filter((l) => l.powerDin == null || l.powerDin >= (s.power_min as number));
+      listings = listings.filter((l) => { const p = l.powerDin ?? l.powerDinText; return p == null || p >= (s.power_min as number); });
       if (listings.length < before) {
         console.warn(`[DAILY] « ${name} »: ${site.key} — ${before - listings.length} annonce(s) écartée(s) (< ${s.power_min} ch)`);
+      }
+    }
+    // Carburant STRUCTURÉ contraire au critère (03/12, RAV4 222 ch « HYBRIDE »
+    // servi par La Centrale pour energies=plug_hyb) : écartée, quel que soit le
+    // site — un paramètre d'URL peut être ignoré, le critère reste garanti.
+    // Carburant illisible = conservée (fail-open) ; « Hybride » = la famille.
+    if (s.fuel) {
+      const before = listings.length;
+      listings = listings.filter((l) => !fuelContradiction(s.fuel, l as { fuel?: string | null; title?: string | null; description?: string | null; trim?: string | null }));
+      if (listings.length < before) {
+        console.warn(`[DAILY] « ${name} »: ${site.key} — ${before - listings.length} annonce(s) écartée(s) (carburant ≠ ${s.fuel}, le site a servi hors critère)`);
       }
     }
     // Hybride RECHARGEABLE sur un site qui ne sait pas l'isoler dans son URL
@@ -551,6 +559,34 @@ function cheapMedian(prices: number[]): number | null {
   if (sorted.length < MEDIAN_SAMPLE) return null;
   const cheap = sorted.slice(0, MEDIAN_SAMPLE);
   return cheap[Math.floor((cheap.length - 1) / 2)];
+}
+
+/** Annonces en boîte dont la dernière observation MI contredit le carburant ou la puissance de l'étude → « hors critères ». */
+async function archiveOffFuelPower(s: SearchRow, name: string, seen: Map<string, { id: string; price: number | null; status: string; resolution?: string | null }>): Promise<void> {
+  if (!s.fuel && s.power_min == null) return;
+  const urls = [...seen.entries()].filter(([, v]) => v.status === 'inbox' && v.resolution !== 'hors_criteres').map(([u]) => u);
+  if (urls.length === 0) return;
+  const latest = new Map<string, { fuel: string | null; power_din: number | null; title: string | null }>();
+  for (let i = 0; i < urls.length; i += 100) {
+    const { data } = await supabase.from('market_listing_observations')
+      .select('listing_url, fuel, power_din, title, scraped_at')
+      .in('listing_url', urls.slice(i, i + 100)).order('scraped_at', { ascending: false }).limit(1000);
+    for (const o of (data ?? []) as Array<{ listing_url: string; fuel: string | null; power_din: number | null; title: string | null }>) {
+      if (!latest.has(o.listing_url)) latest.set(o.listing_url, o);
+    }
+  }
+  const why = new Map<string, string>();
+  for (const [u, o] of latest) {
+    const token = refineFuelToken(canonicalizeFuel(o.fuel ?? ''), o.title ?? '');
+    const bad = s.fuel ? fuelTokenContradiction(s.fuel, token) : null;
+    if (bad) { why.set(u, `carburant ${bad} ≠ ${s.fuel}`); continue; }
+    if (s.power_min != null && o.power_din != null && o.power_din < s.power_min) why.set(u, `${o.power_din} ch < ${s.power_min}`);
+  }
+  if (why.size === 0) return;
+  const ids = [...why.keys()].map((u) => seen.get(u)?.id).filter((x): x is string => !!x);
+  await supabase.from('daily_search_hits').update({ status: 'dismissed', resolution: 'hors_criteres' }).in('id', ids);
+  for (const u of why.keys()) { const cur = seen.get(u); if (cur) seen.set(u, { ...cur, status: 'dismissed', resolution: 'hors_criteres' }); }
+  console.warn(`[DAILY] « ${name} » : ${why.size} annonce(s) archivée(s) — hors critères (${[...why.values()].slice(0, 3).join(' ; ')}${why.size > 3 ? ' ; …' : ''})`);
 }
 
 /** REPLI seulement (scrape cible trop maigre) : médiane depuis les
@@ -661,6 +697,11 @@ async function runDailySearch(s: SearchRow): Promise<{ failedSites: string[] }> 
       if (cur) seen.set(cur[0], { ...cur[1], status: 'dismissed', resolution: 'hors_criteres' });
     }
   }
+
+  // 03/12 : même mise en conformité sur le CARBURANT et la PUISSANCE, lus dans
+  // la dernière observation MI de l'annonce (la boîte ne garde ni l'un ni
+  // l'autre) — le RAV4 222 ch déjà « à traiter » part aux archives.
+  await archiveOffFuelPower(s, name, seen);
 
   // RETOUR EN CONFORMITÉ (constat Channing 09/09, trace de la Yaris Cross :
   // l'étude d'Antoine l'avait archivée « hors critères » sous d'anciens
