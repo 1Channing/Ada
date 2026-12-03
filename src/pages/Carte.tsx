@@ -14,13 +14,13 @@
  * Édition : droit « carte:edition » (Équipe) — la base refuse sans lui.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapPin, Plus, Search, Pencil, Trash2, Crosshair, ExternalLink, Phone, Mail, X, ZoomIn, ZoomOut, Maximize2, Move, Loader2, Check, Car, ListChecks, AlertTriangle, ArrowUpRight, ArrowDownLeft, Reply } from 'lucide-react';
+import { MapPin, Plus, Search, Pencil, Trash2, Crosshair, ExternalLink, Phone, Mail, X, ZoomIn, ZoomOut, Maximize2, Move, Loader2, Check, Car, ListChecks, AlertTriangle, ArrowUpRight, ArrowDownLeft, Reply, Inbox, Users } from 'lucide-react';
 import { useAuth } from '../services/auth';
 import { nameBrands, splitContactName } from '../lib/agents/campaignContacts';
 import { CAR_BRANDS } from '../lib/agents/brands';
 import { canSeeTab } from '../lib/appTabs';
 import { ShowcaseModal } from '../components/ShowcaseModal';
-import { GroupMailModal } from '../components/GroupMailModal';
+import { GroupMailModal, type ReplyTarget } from '../components/GroupMailModal';
 import { recipientOptions } from '../lib/network/recipients';
 import { mergeContacts, mergeNotes, patchFromRow, type ContactRow } from '../lib/network/liveContacts';
 import { listContactExchanges, listCarteExchanges, type ContactExchange, type ExchangeLite } from '../services/dossierEmails';
@@ -95,13 +95,18 @@ export function Carte() {
   // E-mail depuis la fiche (27/11) : la même fenêtre, pour une seule fiche.
   const [mailFor, setMailFor] = useState<NetworkContact | null>(null);
   // RELANCE DANS LE FIL (03/12) : l'e-mail précédent sous lequel la relance s'empile.
-  const [replyTo, setReplyTo] = useState<{ id: string; subject: string } | null>(null);
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+  // ONGLET ÉCHANGES (03/12, Channing : « un petit onglet échanges au-dessus des pays avec les mails envoyés, triés par
+  // ordre d'envoi, les relances à faire, les mails reçus, y répondre ») : la boîte de réception de la Carte.
+  const [panelView, setPanelView] = useState<'contacts' | 'echanges'>('contacts');
+  const [exchangeSub, setExchangeSub] = useState<'tous' | 'a_relancer' | 'recus' | 'contactes'>('tous');
+  const [relanceAll, setRelanceAll] = useState(false);
   // ÉCHANGES DE LA CARTE (03/12, Channing : « un hub des mails envoyés via la carte, directement sur la carte ; toute
   // l'équipe voit tout ») : les e-mails rattachés à chaque fiche (les deux sens, 90 jours), d'où l'état de la fiche
   // (Contacté · J-n, À relancer, A répondu) et les puces de la liste. Relus à la fermeture de la fenêtre d'envoi et
   // toutes les 2 minutes (le worker range les réponses toutes les 10 minutes).
   const [exchanges, setExchanges] = useState<Map<string, ExchangeLite[]>>(new Map());
-  const [exchangeFilter, setExchangeFilter] = useState<'tous' | 'a_relancer' | 'repondu' | null>(null);
+
   const [countryFilter, setCountryFilter] = useState<string | null>(null);
   const [relationFilter, setRelationFilter] = useState<string | null>(null);
   // Contacts ajoutés par Ada et Dana (16/10) : un filtre, et un badge « IA » sur chaque ligne.
@@ -295,11 +300,28 @@ export function Carte() {
     for (const [id, rows] of exchanges) m.set(id, exchangeSummary(rows));
     return m;
   }, [exchanges]);
-  const exchangeCounts = useMemo(() => {
-    let tous = 0, aRelancer = 0, repondu = 0;
-    for (const c of contacts) { const e = exchangeOf.get(c.id); if (!e || e.state === 'aucun') continue; tous++; if (e.state === 'a_relancer') aRelancer++; if (e.state === 'repondu') repondu++; }
-    return { tous, aRelancer, repondu };
-  }, [contacts, exchangeOf]);
+  // Les fils de l'onglet Échanges : une ligne par fiche, le dernier e-mail (envoyé ou reçu) en tête, du plus récent au
+  // plus ancien.
+  const threads = useMemo(() => {
+    const at = (r: ExchangeLite) => Date.parse(r.direction === 'in' ? (r.received_at ?? r.created_at) : (r.sent_at ?? r.created_at)) || 0;
+    const out: Array<{ c: NetworkContact; sum: ExchangeSummary; last: ExchangeLite; lastIn: ExchangeLite | null; lastOut: ExchangeLite | null; at: number }> = [];
+    for (const c of contacts) {
+      const rows = exchanges.get(c.id); const sum = exchangeOf.get(c.id);
+      if (!rows?.length || !sum || sum.state === 'aucun') continue;
+      const live = rows.filter((r) => r.status !== 'failed');
+      if (live.length === 0) continue;
+      const sorted = [...live].sort((a, b) => at(b) - at(a));
+      out.push({ c, sum, last: sorted[0], lastIn: sorted.find((r) => r.direction === 'in') ?? null, lastOut: sorted.find((r) => r.direction !== 'in' && r.status === 'sent') ?? null, at: at(sorted[0]) });
+    }
+    return out.sort((a, b) => b.at - a.at);
+  }, [contacts, exchanges, exchangeOf]);
+  const threadCounts = useMemo(() => ({
+    tous: threads.length,
+    a_relancer: threads.filter((t) => t.sum.state === 'a_relancer').length,
+    recus: threads.filter((t) => !!t.lastIn).length,
+    contactes: threads.filter((t) => t.sum.state === 'contacte').length,
+  }), [threads]);
+  const shownThreads = useMemo(() => threads.filter((t) => exchangeSub === 'tous' || (exchangeSub === 'a_relancer' ? t.sum.state === 'a_relancer' : exchangeSub === 'recus' ? !!t.lastIn : t.sum.state === 'contacte')), [threads, exchangeSub]);
   // LIEN PROFOND (03/12) : /carte?contact=<id> (la cloche « X a répondu », l'e-mail de rappel) ouvre la fiche.
   useEffect(() => {
     const open = () => { const id = contactIdOf(window.location.search); if (id) { setSelectedId(id); setPanelOpen(true); } };
@@ -519,8 +541,7 @@ export function Carte() {
     && (!brandFilter || brandsOfContact(c).includes(brandFilter))
     && (!relationFilter || levelOf(c) === relationFilter)
     && (!aiOnly || isAiContact(c))
-    && (!exchangeFilter || (() => { const e = exchangeOf.get(c.id); return !!e && e.state !== 'aucun' && (exchangeFilter === 'tous' || e.state === exchangeFilter); })())
-    && contactMatchesQuery(c, query, searchNotes?.get(c.id))), [contacts, countryFilter, kindFilter, brandFilter, relationFilter, aiOnly, exchangeFilter, exchangeOf, query, brandsOfContact, searchNotes]);
+    && contactMatchesQuery(c, query, searchNotes?.get(c.id))), [contacts, countryFilter, kindFilter, brandFilter, relationFilter, aiOnly, query, brandsOfContact, searchNotes]);
   // RECHERCHE DANS LES NOTES (01/12) : la Carte s'ouvre sans les notes ; elles sont lues toutes, une fois, à la première
   // recherche (≈ 0,9 Mo), puis tenues à jour par le temps réel comme celles d'une fiche ouverte.
   const [allNotes, setAllNotes] = useState<'non' | 'en cours' | 'oui'>('non');
@@ -780,6 +801,12 @@ export function Carte() {
                 <h1 className="text-lg font-bold text-slate-900">Carte du réseau</h1>
                 <span className="text-xs text-slate-400 ml-auto">{contacts.length} contacts</span>
               </div>
+              {/* CONTACTS / ÉCHANGES (03/12) : l'onglet Échanges est la boîte de réception de la Carte. */}
+              <div className="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-sm">
+                <button onClick={() => setPanelView('contacts')} className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 ${panelView === 'contacts' ? 'bg-white shadow-sm text-slate-900 font-medium' : 'text-slate-500 hover:text-slate-700'}`}><Users className="w-4 h-4" /> Contacts</button>
+                <button onClick={() => setPanelView('echanges')} className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 ${panelView === 'echanges' ? 'bg-white shadow-sm text-slate-900 font-medium' : 'text-slate-500 hover:text-slate-700'}`} title="Les e-mails envoyés depuis la Carte par toute l'équipe, les réponses reçues, les relances à faire"><Inbox className="w-4 h-4" /> Échanges{threadCounts.tous ? <span className={`text-[11px] rounded-full px-1.5 ${threadCounts.a_relancer ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-600'}`}>{threadCounts.a_relancer || threadCounts.tous}</span> : null}</button>
+              </div>
+              {panelView === 'contacts' && (<>
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nom, ville, marque ou modèle (ex. Toyota, Elroq)…" className="w-full pl-9 pr-8 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-ocean/40" />
@@ -796,24 +823,8 @@ export function Carte() {
                     Ajoutés par IA <span className="opacity-70">{aiCount}</span>
                   </button>
                 )}
-                {/* ÉCHANGES (03/12) : les fiches contactées depuis la Carte, celles à relancer, celles qui ont répondu. */}
-                {exchangeCounts.tous > 0 && (
-                  <button onClick={() => setExchangeFilter((f) => (f === 'tous' ? null : 'tous'))} title="Fiches contactées par e-mail depuis la Carte, par toute l'équipe" className={`text-xs rounded-full px-2 py-0.5 border transition-colors ${exchangeFilter === 'tous' ? 'bg-amber-500 text-white border-amber-500' : 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'}`}>
-                    Échanges <span className="opacity-70">{exchangeCounts.tous}</span>
-                  </button>
-                )}
-                {exchangeCounts.aRelancer > 0 && (
-                  <button onClick={() => setExchangeFilter((f) => (f === 'a_relancer' ? null : 'a_relancer'))} title={EXCHANGE_HELP.a_relancer} className={`text-xs rounded-full px-2 py-0.5 border transition-colors ${exchangeFilter === 'a_relancer' ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100'}`}>
-                    À relancer <span className="opacity-70">{exchangeCounts.aRelancer}</span>
-                  </button>
-                )}
-                {exchangeCounts.repondu > 0 && (
-                  <button onClick={() => setExchangeFilter((f) => (f === 'repondu' ? null : 'repondu'))} title={EXCHANGE_HELP.repondu} className={`text-xs rounded-full px-2 py-0.5 border transition-colors ${exchangeFilter === 'repondu' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'}`}>
-                    Ont répondu <span className="opacity-70">{exchangeCounts.repondu}</span>
-                  </button>
-                )}
-                {(countryFilter || relationFilter || query || aiOnly || kindFilter || brandFilter || exchangeFilter) && (
-                  <button onClick={() => { setCountryFilter(null); setRelationFilter(null); setQuery(''); setAiOnly(false); setKindFilter(null); setBrandFilter(null); setExchangeFilter(null); }} className="text-xs text-slate-500 hover:text-slate-700 underline px-1">tout afficher</button>
+                {(countryFilter || relationFilter || query || aiOnly || kindFilter || brandFilter) && (
+                  <button onClick={() => { setCountryFilter(null); setRelationFilter(null); setQuery(''); setAiOnly(false); setKindFilter(null); setBrandFilter(null); }} className="text-xs text-slate-500 hover:text-slate-700 underline px-1">tout afficher</button>
                 )}
               </div>
               {/* Catégories (07/11) : loueurs et leasing séparés, comptes sous le filtre pays courant. */}
@@ -878,18 +889,88 @@ export function Carte() {
                   {scanningIds.size} relevé{scanningIds.size > 1 ? 's' : ''} en cours : {[...scanningIds].map((id) => contacts.find((c) => c.id === id)?.name ?? '…').join(', ')}
                 </p>
               )}
+              </>)}
             </div>
+            {panelView === 'echanges' ? (
+              <div className="flex-1 overflow-y-auto px-4 pt-3">
+                <ExchangesPanel threads={shownThreads} counts={threadCounts} sub={exchangeSub} onSub={setExchangeSub} onOpen={selectContact}
+                  onRelance={(c, r) => { setReplyTo(r); setMailFor(c); }} onRelanceAll={() => setRelanceAll(true)} />
+              </div>
+            ) : (
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
               {filtered.length === 0 && !loading && <p className="text-sm text-slate-400 text-center py-10">Aucun contact ne correspond.</p>}
               {filtered.map((c) => (
                 <ContactRow key={c.id} c={c} groupMode={groupMode} picked={groupMode && picked.has(c.id)} scanning={scanningIds.has(c.id)} queued={queuedIds.has(c.id)} run={lastRuns.get(c.id)} exchange={exchangeOf.get(c.id)} onSelect={onRowSelect} onToggle={togglePick} />
               ))}
             </div>
+            )}
           </>
         )}
       </aside>
       {mailOpen && <GroupMailModal contacts={filtered} scope={scopeLabel} onClose={() => { setMailOpen(false); setMailTick((n) => n + 1); }} />}
       {mailFor && <GroupMailModal contacts={[mailFor]} scope={`${mailFor.name} · ${COUNTRY_NAMES[mailFor.country] ?? mailFor.country}`} replyTo={replyTo} onClose={() => { setMailFor(null); setReplyTo(null); setMailTick((n) => n + 1); }} />}
+      {/* RELANCE GROUPÉE DES « À RELANCER » (03/12) : modèle Relance, chaque e-mail empilé sous le précédent de sa fiche. */}
+      {relanceAll && <GroupMailModal contacts={threads.filter((t) => t.sum.state === 'a_relancer').map((t) => t.c)} scope={`${threadCounts.a_relancer} fiche${threadCounts.a_relancer > 1 ? 's' : ''} à relancer`} theme="relance"
+        replyFor={(c) => { const t = threads.find((x) => x.c.id === c.id); return t?.lastOut ? { id: t.lastOut.id } : null; }} onClose={() => { setRelanceAll(false); setMailTick((n) => n + 1); }} />}
+    </div>
+  );
+}
+
+/** ONGLET ÉCHANGES (03/12) : une ligne par fiche contactée depuis la Carte, le dernier e-mail en tête, du plus récent au
+ *  plus ancien ; sous-filtres Tous / À relancer / Reçus / Contactés ; Relancer ou Répondre sans ouvrir la fiche ; un clic
+ *  ouvre la fiche (et son fil complet) sur la carte. */
+type ThreadRow = { c: NetworkContact; sum: ExchangeSummary; last: ExchangeLite; lastIn: ExchangeLite | null; lastOut: ExchangeLite | null; at: number };
+function ExchangesPanel({ threads, counts, sub, onSub, onOpen, onRelance, onRelanceAll }: {
+  threads: ThreadRow[]; counts: { tous: number; a_relancer: number; recus: number; contactes: number }; sub: 'tous' | 'a_relancer' | 'recus' | 'contactes';
+  onSub: (s: 'tous' | 'a_relancer' | 'recus' | 'contactes') => void; onOpen: (c: NetworkContact) => void; onRelance: (c: NetworkContact, r: ReplyTarget) => void; onRelanceAll: () => void;
+}) {
+  const fdate = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const chip = (k: typeof sub, label: string, n: number, on: string, off: string) => (
+    <button onClick={() => onSub(k)} className={`text-xs rounded-full px-2 py-0.5 border transition-colors ${sub === k ? on : off}`}>{label} <span className="opacity-70">{n}</span></button>
+  );
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5 items-center">
+        {chip('tous', 'Tous', counts.tous, 'bg-slate-800 text-white border-slate-800', 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100')}
+        {chip('a_relancer', 'À relancer', counts.a_relancer, 'bg-red-600 text-white border-red-600', 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100')}
+        {chip('recus', 'Reçus', counts.recus, 'bg-emerald-600 text-white border-emerald-600', 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100')}
+        {chip('contactes', 'Contactés', counts.contactes, 'bg-amber-500 text-white border-amber-500', 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100')}
+        {counts.a_relancer > 0 && <button onClick={onRelanceAll} className="ml-auto flex items-center gap-1 text-xs px-2 py-0.5 rounded-lg border border-red-300 bg-white text-red-700 hover:bg-red-50" title="Un e-mail de relance par fiche, chacun sous son e-mail précédent"><Reply className="w-3 h-3" /> Relancer les {counts.a_relancer}</button>}
+      </div>
+      <p className="text-[11px] text-slate-500">Les e-mails partis de la Carte, par toute l'équipe, et les réponses reçues (lues toutes les 10 minutes). Une fiche reste « Contacté » 3 jours, puis passe « À relancer » sans réponse.</p>
+      <ul className="-mx-4 divide-y divide-slate-100 border-t border-slate-100">
+        {threads.length === 0 && <li className="text-sm text-slate-400 text-center py-8">Rien ici pour l'instant.</li>}
+        {threads.map((t) => {
+          const incoming = t.last.direction === 'in';
+          const who = incoming ? (t.last.from_name || t.last.from_email || '') : (t.last.sender_name || '');
+          const canReply = !!t.lastIn && (t.lastIn.classification === 'reponse' || !t.lastIn.classification) && t.sum.state !== 'stop';
+          const canRelance = !!t.lastOut && (t.sum.state === 'a_relancer' || t.sum.state === 'contacte');
+          return (
+            <li key={t.c.id} className="px-4 py-2.5 hover:bg-slate-50">
+              <button onClick={() => onOpen(t.c)} className="w-full text-left">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-white shadow" style={{ background: levelColor(t.c) }} />
+                  <span className="font-medium text-slate-900 truncate">{t.c.name}</span>
+                  <span title={EXCHANGE_HELP[t.sum.state]} className="ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 text-white shrink-0" style={{ background: EXCHANGE_COLOR[t.sum.state] }}>{exchangeChip(t.sum)}</span>
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+                  {incoming ? <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                  <span className="shrink-0">{fdate(incoming ? (t.last.received_at ?? t.last.created_at) : (t.last.sent_at ?? t.last.created_at))}</span>
+                  <span className="truncate text-slate-700" title={t.last.subject}>{t.last.subject || '(sans objet)'}</span>
+                  {who && <span className="ml-auto shrink-0 truncate max-w-[110px]">{who}</span>}
+                </div>
+                <div className="text-[11px] text-slate-400 mt-0.5">{FLAG[t.c.country] ?? ''} {t.c.city ?? ''} · {t.sum.outs} envoyé{t.sum.outs > 1 ? 's' : ''}{t.sum.ins ? ` · ${t.sum.ins} reçu${t.sum.ins > 1 ? 's' : ''}` : ''}</div>
+              </button>
+              {(canReply || canRelance) && (
+                <div className="flex gap-1.5 mt-1.5">
+                  {canReply && <button onClick={() => onRelance(t.c, { id: t.lastIn!.id, subject: t.lastIn!.subject, mode: 'reponse', to: t.lastIn!.from_email })} className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50"><Reply className="w-3 h-3" /> Répondre</button>}
+                  {canRelance && !canReply && <button onClick={() => onRelance(t.c, { id: t.lastOut!.id, subject: t.lastOut!.subject })} className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border ${t.sum.state === 'a_relancer' ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}><Reply className="w-3 h-3" /> Relancer</button>}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -1008,7 +1089,7 @@ function StockFigure({ c, run, chip, scanning }: { c: { stock_total: number | nu
  *  fils), les réponses lues par le worker, dans l'ordre ; l'état en tête, et « Relancer » sous le dernier e-mail sans
  *  réponse. Relu toutes les 10 s tant qu'un envoi est en file, à la fermeture de la fenêtre d'envoi, et au temps réel
  *  de la fiche. (Remplace la liste « E-mails envoyés depuis la Carte » du 27/11.) */
-function Exchanges({ contactId, refresh, summary, onRelance, canMail }: { contactId: string; refresh: number; summary?: ExchangeSummary; onRelance: (r: { id: string; subject: string }) => void; canMail: boolean }) {
+function Exchanges({ contactId, refresh, summary, onRelance, canMail }: { contactId: string; refresh: number; summary?: ExchangeSummary; onRelance: (r: ReplyTarget) => void; canMail: boolean }) {
   const [rows, setRows] = useState<ContactExchange[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const rowsRef = useRef(rows); rowsRef.current = rows;
@@ -1047,6 +1128,9 @@ function Exchanges({ contactId, refresh, summary, onRelance, canMail }: { contac
           const expanded = open === r.id;
           return (
             <li key={r.id} className={`rounded-lg border px-2 py-1.5 ${incoming ? (r.classification === 'reponse' || !r.classification ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-slate-50') : 'border-slate-200 bg-white'}`}>
+              {incoming && (r.classification === 'reponse' || !r.classification) && canMail && (
+                <button onClick={() => onRelance({ id: r.id, subject: r.subject, mode: 'reponse', to: r.from_email })} className="float-right ml-2 flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50" title="Répondre dans le même fil"><Reply className="w-3 h-3" /> Répondre</button>
+              )}
               <button onClick={() => setOpen(expanded ? null : r.id)} className="w-full text-left">
                 <div className="flex items-center gap-1.5">
                   {incoming ? <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : r.status === 'failed' ? <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0" /> : r.status === 'sent' ? <ArrowUpRight className="w-3.5 h-3.5 text-slate-500 shrink-0" /> : <Loader2 className="w-3.5 h-3.5 text-slate-400 animate-spin shrink-0" />}
@@ -1065,7 +1149,7 @@ function Exchanges({ contactId, refresh, summary, onRelance, canMail }: { contac
 }
 
 function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, onFilterBrand, onShowcase, run, scanning, onPromote, onMail, onRelance, exchange, mailTick }: {
-  run?: LatestStockRun; scanning?: boolean; onPromote: (p: NetworkContactPerson) => void; onMail: () => void; onRelance: (r: { id: string; subject: string }) => void; exchange?: ExchangeSummary; mailTick: number;
+  run?: LatestStockRun; scanning?: boolean; onPromote: (p: NetworkContactPerson) => void; onMail: () => void; onRelance: (r: ReplyTarget) => void; exchange?: ExchangeSummary; mailTick: number;
   c: NetworkContact; canEdit: boolean; busy: boolean; onClose: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void; onFilterBrand: (b: string) => void; onShowcase: () => void;
 }) {
   const rows: Array<[string, string]> = [

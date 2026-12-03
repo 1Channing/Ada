@@ -23,7 +23,7 @@ import { useAuth } from '../services/auth';
 import { recipientOptions, defaultRecipient, recipientFirstName, type RecipientOption } from '../lib/network/recipients';
 import { queueGroupMailRewrite, getGroupMailTask, type GroupMailTaskResult } from '../services/agents';
 import { queueContactEmail, listBatchEmails, uploadRelanceAttachment } from '../services/dossierEmails';
-import { groupTemplate, mailLangOfCountry, MAIL_LANGS, MAIL_LANG_LABEL, MAIL_THEMES, MAIL_THEME_LABEL, MAIL_THEME_HINT, type MailLang, type MailTheme } from '../lib/mail/groupTemplates';
+import { groupTemplate, replyTemplate, mailLangOfCountry, MAIL_LANGS, MAIL_LANG_LABEL, MAIL_THEMES, MAIL_THEME_LABEL, MAIL_THEME_HINT, type MailLang, type MailTheme } from '../lib/mail/groupTemplates';
 import { KIND_LABEL, type NetworkContact, type ContactKind } from '../services/network';
 import { COUNTRY_NAMES } from '../data/cities';
 import { replySubject } from '../lib/agents/mail';
@@ -42,17 +42,30 @@ function defaultLang(kind: ContactKind, members: NetworkContact[]): MailLang {
 /** RELANCE DANS LE FIL (03/12, Channing : « une fois ces 3 jours passés, une petite relance possible ») : `replyTo` =
  *  l'e-mail précédent de la fiche ; la fenêtre s'ouvre sur le modèle Relance, objet « Re: … », et le worker empile
  *  l'envoi sous le premier e-mail chez le destinataire (In-Reply-To, même fil Gmail). */
-export function GroupMailModal({ contacts, scope, onClose, replyTo }: { contacts: NetworkContact[]; scope: string; onClose: () => void; replyTo?: { id: string; subject: string } | null }) {
+export type ReplyTarget = { id: string; subject: string; /** relance (défaut) = modèle Relance ; reponse = réponse à un mail reçu. */ mode?: 'relance' | 'reponse'; /** L'adresse qui nous a écrit (réponse) : proposée en premier. */ to?: string | null };
+export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, theme }: {
+  contacts: NetworkContact[]; scope: string; onClose: () => void; replyTo?: ReplyTarget | null;
+  /** Relance groupée dans les fils (03/12) : l'e-mail précédent de chaque fiche, pour que chaque relance s'empile sous le sien. */
+  replyFor?: (c: NetworkContact) => { id: string } | null;
+  /** Thème d'ouverture (défaut : Achat ; Relance pour la relance groupée des « à relancer »). */
+  theme?: MailTheme;
+}) {
   const single = contacts.length === 1 ? contacts[0] : null;
   const { userId, email, displayName } = useAuth();
   // DESTINATAIRE = LE DÉCISIONNAIRE (27/11) : parmi l'adresse de la fiche et ses personnes, l'acheteur VO d'abord, puis le
   // responsable, puis l'interlocuteur principal ; l'adresse générale en repli ; jamais un vendeur d'office. Changeable par fiche.
-  const options = useMemo(() => new Map(contacts.map((c) => [c.id, recipientOptions(c)])), [contacts]);
+  // 03/12 : pour une réponse, l'adresse qui nous a écrit passe devant (elle peut ne pas être sur la fiche).
+  const options = useMemo(() => new Map(contacts.map((c) => {
+    const opts = recipientOptions(c);
+    const to = (replyTo?.to ?? '').trim();
+    if (to && single && !opts.some((o) => o.email.toLowerCase() === to.toLowerCase())) opts.unshift({ key: 'reply', email: to, name: null, role: 'inconnu' as RecipientOption['role'], roleText: null, label: `${to} · nous a écrit`, main: false, generic: false });
+    return [c.id, opts];
+  })), [contacts, replyTo?.to, single]);
   const withMail = useMemo(() => contacts.filter((c) => (options.get(c.id)?.length ?? 0) > 0), [contacts, options]);
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const recipientOf = (c: NetworkContact): RecipientOption | null => {
     const opts = options.get(c.id) ?? [];
-    return opts.find((o) => o.key === chosen[c.id]) ?? defaultRecipient(c);
+    return opts.find((o) => o.key === chosen[c.id]) ?? (replyTo?.to ? opts.find((o) => o.email.toLowerCase() === replyTo.to!.toLowerCase()) ?? null : null) ?? defaultRecipient(c);
   };
   const [picked, setPicked] = useState<Set<string>>(() => new Set(withMail.map((c) => c.id)));
   // Un brouillon par catégorie présente, pré-rempli avec le modèle de la catégorie.
@@ -64,8 +77,10 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo }: { contacts
       if (members.length === 0) continue;
       const lang = defaultLang(k, members);
       d[k] = replyTo
-        ? { ...groupTemplate('relance', k, lang), subject: replySubject(replyTo.subject), lang, theme: 'relance' }
-        : { ...groupTemplate('achat', k, lang), lang, theme: 'achat' };
+        ? (replyTo.mode === 'reponse'
+          ? { ...replyTemplate(lang), subject: replySubject(replyTo.subject), lang, theme: 'relance' }
+          : { ...groupTemplate('relance', k, lang), subject: replySubject(replyTo.subject), lang, theme: 'relance' })
+        : { ...groupTemplate(theme ?? 'achat', k, lang), lang, theme: theme ?? 'achat' };
     }
     return d;
   });
@@ -160,7 +175,7 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo }: { contacts
       const d = drafts[c.kind] as Draft;
       const to = recipientOf(c)?.email ?? '';
       if (!to) continue;
-      const r = await queueContactEmail({ contactId: c.id, batchId, to, subject: render(d.subject, c), body: render(d.body, c), senderEmail: email, senderName: displayName || null, sentBy: userId, attachments, replyToId: replyTo?.id ?? null });
+      const r = await queueContactEmail({ contactId: c.id, batchId, to, subject: render(d.subject, c), body: render(d.body, c), senderEmail: email, senderName: displayName || null, sentBy: userId, attachments, replyToId: replyTo?.id ?? replyFor?.(c)?.id ?? null });
       if (r.error) { setError(r.error); break; }
       rows.push({ id: r.id!, to_email: to, status: 'queued', error: null });
     }
@@ -178,7 +193,7 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo }: { contacts
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between px-5 py-4 border-b border-slate-200">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2"><Mail className="w-5 h-5 text-brand-ocean" /> {single ? (replyTo ? `Relance à ${single.name}` : `E-mail à ${single.name}`) : 'Relance groupée'}</h2>
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2"><Mail className="w-5 h-5 text-brand-ocean" /> {single ? (replyTo ? `${replyTo.mode === 'reponse' ? 'Réponse' : 'Relance'} à ${single.name}` : `E-mail à ${single.name}`) : 'Relance groupée'}</h2>
             <p className="text-xs text-slate-500 mt-0.5">{scope} · {withMail.length} contact{withMail.length > 1 ? 's' : ''} avec une adresse{contacts.length > withMail.length ? ` (${contacts.length - withMail.length} sans adresse, hors envoi)` : ''}. <span className="font-medium text-slate-700">Un e-mail séparé par destinataire : personne ne voit les autres</span> (ni en copie, ni en Cci — chaque message n'a qu'une adresse). Expéditeur : <span className="font-medium text-slate-700">{email ?? '—'}</span> (le compte connecté, vérifié par le serveur). Ta signature (image de Mon compte, et signature Gmail) est ajoutée sous chaque e-mail.</p>
           </div>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"><X className="w-5 h-5" /></button>

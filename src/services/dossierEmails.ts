@@ -75,18 +75,18 @@ export async function listContactExchanges(contactId: string): Promise<ContactEx
 
 /** TOUS LES ÉCHANGES DE LA CARTE (03/12, toute l'équipe voit tout) : lignes légères des 90 derniers jours, pour l'état de
  *  chaque fiche (Contacté · J-n, À relancer, A répondu) et les puces de la liste. */
-export interface ExchangeLite { id: string; contact_id: string; direction: 'in' | 'out'; classification: string | null; status: string; sent_at: string | null; received_at: string | null; created_at: string; sent_by: string | null }
+export interface ExchangeLite { id: string; contact_id: string; direction: 'in' | 'out'; classification: string | null; status: string; sent_at: string | null; received_at: string | null; created_at: string; sent_by: string | null; subject: string; sender_name: string | null; from_name: string | null; from_email: string | null }
 export async function listCarteExchanges(): Promise<Map<string, ExchangeLite[]>> {
   const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
   const out = new Map<string, ExchangeLite[]>();
   let from = 0;
   for (let page = 0; page < 10; page++) {
-    let { data, error } = await untyped.from('dossier_emails').select('id, contact_id, direction, classification, status, sent_at, received_at, created_at, sent_by')
+    let { data, error } = await untyped.from('dossier_emails').select('id, contact_id, direction, classification, status, sent_at, received_at, created_at, sent_by, subject, sender_name, from_name, from_email')
       .not('contact_id', 'is', null).gte('created_at', since).order('created_at', { ascending: false }).order('id').range(from, from + 999);
-    if (error && /direction|classification|received_at/.test(error.message)) {
-      ({ data, error } = await untyped.from('dossier_emails').select('id, contact_id, status, sent_at, created_at, sent_by')
+    if (error && /direction|classification|received_at|from_name|from_email/.test(error.message)) {
+      ({ data, error } = await untyped.from('dossier_emails').select('id, contact_id, status, sent_at, created_at, sent_by, subject, sender_name')
         .not('contact_id', 'is', null).gte('created_at', since).order('created_at', { ascending: false }).order('id').range(from, from + 999));
-      data = ((data ?? []) as Record<string, unknown>[]).map((r) => ({ direction: 'out', classification: null, received_at: null, ...r }));
+      data = ((data ?? []) as Record<string, unknown>[]).map((r) => ({ direction: 'out', classification: null, received_at: null, from_name: null, from_email: null, ...r }));
     }
     if (error) break;
     const rows = (data ?? []) as ExchangeLite[];

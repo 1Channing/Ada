@@ -190,6 +190,10 @@ const RELANCE: Record<MailLang, Tpl> = {
   es: compose('es', 'MC Export – breve recordatorio', ['Retomo mi mensaje anterior, que ha quedado sin respuesta.', 'Seguimos interesados en hablar de los vehículos que tienen en venta y de los que podemos proponerles: una breve respuesta nos basta para avanzar.'], 'regards'),
 };
 
+/** RÉPONSE À UN MAIL REÇU (03/12, onglet Échanges de la Carte) : la salutation, la place du texte, la formule — l'objet
+ *  « Re: … » est posé par la fenêtre. */
+export const replyTemplate = (lang: MailLang): Tpl => ({ subject: '', body: [FRAME[lang].hello, '', `${FRAME[lang].regards}\n{signature}`].join('\n\n') });
+
 /** Le modèle d'un thème, pour une catégorie et une langue. */
 export function groupTemplate(theme: MailTheme, kind: ContactKind, lang: MailLang): Tpl {
   if (theme === 'vente') return VENTE[lang];
