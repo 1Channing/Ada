@@ -16,7 +16,8 @@ import { INTERNAL_HEADER } from '../../src/lib/agents/mail';
 import { signatureImage } from './signature';
 import { journal } from './store';
 
-export const INTERNAL_KIND_LABEL: Record<string, string> = { bilan: 'Bilan du jour', recherche: 'Bilan de recherche', signalement: 'Réponse à un signalement' };
+/** Le libellé de la ligne du journal, participe accordé (« Réponse … envoyée », « Bilan … envoyé »). */
+export const INTERNAL_KIND_LABEL: Record<string, string> = { bilan: 'Bilan du jour envoyé', recherche: 'Bilan de recherche envoyé', signalement: 'Réponse à un signalement envoyée' };
 
 export type MailCreds = NonNullable<ReturnType<typeof mailCreds>>;
 
@@ -37,7 +38,7 @@ export async function sendInternal(creds: MailCreds, a: { agent: string; mailbox
   if (trace) {
     await journal({
       agent: a.agent, actor: 'systeme', kind: 'mail_interne',
-      summary: `${INTERNAL_KIND_LABEL[kind] ?? 'Mail'} envoyé à ${to}${how === 'soi' ? ' (depuis sa propre adresse)' : ''} : « ${mail.subject} »`,
+      summary: `${INTERNAL_KIND_LABEL[kind] ?? 'Mail envoyé'} à ${to}${how === 'soi' ? ' (depuis sa propre adresse)' : ''} : « ${mail.subject} »`,
       details: { genre: kind, de: how === 'agente' ? a.mailbox : to, a: to, objet: mail.subject, corps: mail.body, signature_logo: !!sig },
     });
   }
