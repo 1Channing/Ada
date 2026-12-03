@@ -27,7 +27,8 @@ const POLL_MS = 10 * 60 * 1000;
 const WINDOW_DAYS = 30;
 const MAX_THREADS = 300;
 let running = false;
-let columnsMissing = false;
+let warnedMissing = false;
+let firstPass = true;
 const refused = new Set<string>();
 
 interface SentRow { id: string; contact_id: string; sender_email: string; sent_by: string | null; gmail_thread_id: string; to_email: string; subject: string }
@@ -50,7 +51,7 @@ export function startCarteReplies(): void {
 }
 
 async function tick(): Promise<void> {
-  if (running || columnsMissing) return;
+  if (running) return;
   running = true;
   try {
     const creds = mailCreds();
@@ -61,10 +62,12 @@ async function tick(): Promise<void> {
       .eq('direction', 'out').eq('status', 'sent').not('contact_id', 'is', null).not('gmail_thread_id', 'is', null)
       .gte('sent_at', since).order('sent_at', { ascending: false }).limit(1000);
     if (error) {
-      if (/direction|does not exist|schema cache/i.test(error.message)) { columnsMissing = true; console.warn('[CARTE] réponses non lues : colle le SQL du 03/12 (carte_echanges)'); }
+      // Colonnes absentes (SQL du 03/12 pas encore collé) : dit une fois, réessayé à chaque passage (le collage suffit).
+      if (/direction|does not exist|schema cache/i.test(error.message)) { if (!warnedMissing) { warnedMissing = true; console.warn('[CARTE] réponses non lues : colle le SQL du 03/12 (carte_echanges)'); } }
       else console.warn(`[CARTE] envois illisibles : ${error.message}`);
       return;
     }
+    warnedMissing = false;
     // Un fil par (boîte, fil Gmail) : le premier envoi rencontré (le plus récent) porte la fiche.
     const threads = new Map<string, SentRow>();
     for (const r of (data ?? []) as SentRow[]) {
@@ -109,7 +112,9 @@ async function tick(): Promise<void> {
         console.warn(`[CARTE] fil ${r.gmail_thread_id} : ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    if (imported) console.warn(`[CARTE] ${imported} message(s) de fils de la Carte rangé(s) (${list.length} fil(s) relu(s))`);
+    // La première lecture après un démarrage se dit toujours (preuve que le droit de lecture marche) ; ensuite, seulement quand il y a du nouveau.
+    if (imported || firstPass) console.warn(`[CARTE] ${imported} message(s) rangé(s) — ${list.length} fil(s) relu(s) dans ${tokens.size} boîte(s)${refused.size ? `, ${refused.size} boîte(s) sans droit de lecture` : ''}`);
+    firstPass = false;
   } finally { running = false; }
 }
 
