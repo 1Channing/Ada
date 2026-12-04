@@ -307,24 +307,30 @@ export function Carte() {
   // plus ancien.
   const threads = useMemo(() => {
     const at = (r: ExchangeLite) => Date.parse(r.direction === 'in' ? (r.received_at ?? r.created_at) : (r.sent_at ?? r.created_at)) || 0;
-    const out: Array<{ c: NetworkContact; sum: ExchangeSummary; last: ExchangeLite; lastIn: ExchangeLite | null; lastOut: ExchangeLite | null; at: number }> = [];
+    // TITULAIRE DU DOSSIER (04/12, Channing : « on doit pouvoir voir les conversations des autres commerciaux, mais les
+    // relances doivent être attitrées, chacun gère ses dossiers ») : celui qui a écrit en dernier (sent_by du dernier envoi).
+    const out: ThreadRow[] = [];
     for (const c of contacts) {
       const rows = exchanges.get(c.id); const sum = exchangeOf.get(c.id);
       if (!rows?.length || !sum || sum.state === 'aucun') continue;
       const live = rows.filter((r) => r.status !== 'failed');
       if (live.length === 0) continue;
       const sorted = [...live].sort((a, b) => at(b) - at(a));
-      out.push({ c, sum, last: sorted[0], lastIn: sorted.find((r) => r.direction === 'in') ?? null, lastOut: sorted.find((r) => r.direction !== 'in' && r.status === 'sent') ?? null, at: at(sorted[0]) });
+      const lastOut = sorted.find((r) => r.direction !== 'in' && r.status === 'sent') ?? null;
+      const mine = !lastOut?.sent_by || lastOut.sent_by === userId; // un envoi sans auteur connu (ancien) : à qui veut
+      out.push({ c, sum, last: sorted[0], lastIn: sorted.find((r) => r.direction === 'in') ?? null, lastOut, at: at(sorted[0]), mine, ownerName: lastOut?.sender_name ?? null });
     }
     return out.sort((a, b) => b.at - a.at);
-  }, [contacts, exchanges, exchangeOf]);
+  }, [contacts, exchanges, exchangeOf, userId]);
+  // « À relancer » et « Relancer les n » : MES dossiers seulement ; ceux des autres restent visibles, étiquetés à leur nom.
   const threadCounts = useMemo(() => ({
     tous: threads.length,
-    a_relancer: threads.filter((t) => t.sum.state === 'a_relancer').length,
+    a_relancer: threads.filter((t) => t.sum.state === 'a_relancer' && t.mine).length,
+    a_relancer_autres: threads.filter((t) => t.sum.state === 'a_relancer' && !t.mine).length,
     recus: threads.filter((t) => !!t.lastIn).length,
     contactes: threads.filter((t) => t.sum.state === 'contacte').length,
   }), [threads]);
-  const shownThreads = useMemo(() => threads.filter((t) => exchangeSub === 'tous' || (exchangeSub === 'a_relancer' ? t.sum.state === 'a_relancer' : exchangeSub === 'recus' ? !!t.lastIn : t.sum.state === 'contacte')), [threads, exchangeSub]);
+  const shownThreads = useMemo(() => threads.filter((t) => exchangeSub === 'tous' || (exchangeSub === 'a_relancer' ? t.sum.state === 'a_relancer' && t.mine : exchangeSub === 'recus' ? !!t.lastIn : t.sum.state === 'contacte')), [threads, exchangeSub]);
   // LIEN PROFOND (03/12) : /carte?contact=<id> (la cloche « X a répondu », l'e-mail de rappel) ouvre la fiche.
   useEffect(() => {
     const open = () => { const id = contactIdOf(window.location.search); if (id) { setSelectedId(id); setPanelOpen(true); } };
@@ -914,7 +920,7 @@ export function Carte() {
       {mailOpen && <GroupMailModal contacts={filtered} scope={scopeLabel} onClose={() => { setMailOpen(false); setMailTick((n) => n + 1); }} />}
       {mailFor && <GroupMailModal contacts={[mailFor]} scope={`${mailFor.name} · ${COUNTRY_NAMES[mailFor.country] ?? mailFor.country}`} replyTo={replyTo} onClose={() => { setMailFor(null); setReplyTo(null); setMailTick((n) => n + 1); }} />}
       {/* RELANCE GROUPÉE DES « À RELANCER » (03/12) : modèle Relance, chaque e-mail empilé sous le précédent de sa fiche. */}
-      {relanceAll && <GroupMailModal contacts={threads.filter((t) => t.sum.state === 'a_relancer').map((t) => t.c)} scope={`${threadCounts.a_relancer} fiche${threadCounts.a_relancer > 1 ? 's' : ''} à relancer`} theme="relance"
+      {relanceAll && <GroupMailModal contacts={threads.filter((t) => t.sum.state === 'a_relancer' && t.mine).map((t) => t.c)} scope={`${threadCounts.a_relancer} fiche${threadCounts.a_relancer > 1 ? 's' : ''} à relancer`} theme="relance"
         replyFor={(c) => { const t = threads.find((x) => x.c.id === c.id); return t?.lastOut ? { id: t.lastOut.id } : null; }} onClose={() => { setRelanceAll(false); setMailTick((n) => n + 1); }} />}
     </div>
   );
@@ -923,9 +929,9 @@ export function Carte() {
 /** ONGLET ÉCHANGES (03/12) : une ligne par fiche contactée depuis la Carte, le dernier e-mail en tête, du plus récent au
  *  plus ancien ; sous-filtres Tous / À relancer / Reçus / Contactés ; Relancer ou Répondre sans ouvrir la fiche ; un clic
  *  ouvre la fiche (et son fil complet) sur la carte. */
-type ThreadRow = { c: NetworkContact; sum: ExchangeSummary; last: ExchangeLite; lastIn: ExchangeLite | null; lastOut: ExchangeLite | null; at: number };
+type ThreadRow = { c: NetworkContact; sum: ExchangeSummary; last: ExchangeLite; lastIn: ExchangeLite | null; lastOut: ExchangeLite | null; at: number; /** Mon dossier : c'est moi qui ai écrit en dernier (ou l'auteur est inconnu). */ mine: boolean; ownerName: string | null };
 function ExchangesPanel({ threads, counts, sub, onSub, onOpen, onRelance, onRelanceAll }: {
-  threads: ThreadRow[]; counts: { tous: number; a_relancer: number; recus: number; contactes: number }; sub: 'tous' | 'a_relancer' | 'recus' | 'contactes';
+  threads: ThreadRow[]; counts: { tous: number; a_relancer: number; a_relancer_autres: number; recus: number; contactes: number }; sub: 'tous' | 'a_relancer' | 'recus' | 'contactes';
   onSub: (s: 'tous' | 'a_relancer' | 'recus' | 'contactes') => void; onOpen: (c: NetworkContact) => void; onRelance: (c: NetworkContact, r: ReplyTarget) => void; onRelanceAll: () => void;
 }) {
   const fdate = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -936,26 +942,26 @@ function ExchangesPanel({ threads, counts, sub, onSub, onOpen, onRelance, onRela
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5 items-center">
         {chip('tous', 'Tous', counts.tous, 'bg-slate-800 text-white border-slate-800', 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100')}
-        {chip('a_relancer', 'À relancer', counts.a_relancer, 'bg-red-600 text-white border-red-600', 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100')}
+        {chip('a_relancer', 'Mes relances', counts.a_relancer, 'bg-red-600 text-white border-red-600', 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100')}
         {chip('recus', 'Reçus', counts.recus, 'bg-emerald-600 text-white border-emerald-600', 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100')}
         {chip('contactes', 'Contactés', counts.contactes, 'bg-amber-500 text-white border-amber-500', 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100')}
         {counts.a_relancer > 0 && <button onClick={onRelanceAll} className="ml-auto flex items-center gap-1 text-xs px-2 py-0.5 rounded-lg border border-red-300 bg-white text-red-700 hover:bg-red-50" title="Un e-mail de relance par fiche, chacun sous son e-mail précédent"><Reply className="w-3 h-3" /> Relancer les {counts.a_relancer}</button>}
       </div>
-      <p className="text-[11px] text-slate-500">Les e-mails partis de la Carte, par toute l'équipe, et les réponses reçues (lues toutes les 10 minutes). Une fiche reste « Contacté » 3 jours, puis passe « À relancer » sans réponse.</p>
+      <p className="text-[11px] text-slate-500">Les e-mails partis de la Carte, par toute l'équipe, et les réponses reçues (lues toutes les 10 minutes). Une fiche reste « Contacté » 3 jours, puis passe « À relancer » sans réponse. Chacun relance ses dossiers : celui qui a écrit en dernier.{counts.a_relancer_autres ? ` ${counts.a_relancer_autres} dossier${counts.a_relancer_autres > 1 ? 's' : ''} à relancer chez des collègues.` : ''}</p>
       <ul className="-mx-4 divide-y divide-slate-100 border-t border-slate-100">
         {threads.length === 0 && <li className="text-sm text-slate-400 text-center py-8">Rien ici pour l'instant.</li>}
         {threads.map((t) => {
           const incoming = t.last.direction === 'in';
           const who = incoming ? (t.last.from_name || t.last.from_email || '') : (t.last.sender_name || '');
-          const canReply = !!t.lastIn && (t.lastIn.classification === 'reponse' || !t.lastIn.classification) && t.sum.state !== 'stop';
-          const canRelance = !!t.lastOut && (t.sum.state === 'a_relancer' || t.sum.state === 'contacte');
+          const canReply = t.mine && !!t.lastIn && (t.lastIn.classification === 'reponse' || !t.lastIn.classification) && t.sum.state !== 'stop';
+          const canRelance = t.mine && !!t.lastOut && (t.sum.state === 'a_relancer' || t.sum.state === 'contacte');
           return (
             <li key={t.c.id} className="px-4 py-2.5 hover:bg-slate-50">
               <button onClick={() => onOpen(t.c)} className="w-full text-left">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-white shadow" style={{ background: levelColor(t.c) }} />
                   <span className="font-medium text-slate-900 truncate">{t.c.name}</span>
-                  <span title={EXCHANGE_HELP[t.sum.state]} className="ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 text-white shrink-0" style={{ background: EXCHANGE_COLOR[t.sum.state] }}>{exchangeChip(t.sum)}</span>
+                  <span title={`${EXCHANGE_HELP[t.sum.state]}${!t.mine && t.ownerName ? ` Dossier de ${t.ownerName}.` : ''}`} className={`ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 shrink-0 ${t.mine ? 'text-white' : 'text-slate-600 bg-slate-100 border border-slate-200'}`} style={t.mine ? { background: EXCHANGE_COLOR[t.sum.state] } : undefined}>{exchangeChip(t.sum)}{!t.mine && t.ownerName ? ` · ${t.ownerName}` : ''}</span>
                 </div>
                 <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
                   {incoming ? <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
@@ -1094,6 +1100,7 @@ function StockFigure({ c, run, chip, scanning }: { c: { stock_total: number | nu
  *  réponse. Relu toutes les 10 s tant qu'un envoi est en file, à la fermeture de la fenêtre d'envoi, et au temps réel
  *  de la fiche. (Remplace la liste « E-mails envoyés depuis la Carte » du 27/11.) */
 function Exchanges({ contactId, refresh, summary, onRelance, canMail, autoOpen }: { contactId: string; refresh: number; summary?: ExchangeSummary; onRelance: (r: ReplyTarget) => void; canMail: boolean; autoOpen?: boolean }) {
+  const { userId } = useAuth();
   const [rows, setRows] = useState<ContactExchange[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   // Depuis l'onglet Échanges : le dernier e-mail s'ouvre tout seul (04/12).
@@ -1112,13 +1119,16 @@ function Exchanges({ contactId, refresh, summary, onRelance, canMail, autoOpen }
   const chrono = [...rows].reverse();
   const lastOut = rows.find((r) => r.direction !== 'in' && r.status === 'sent') ?? null;
   const state = summary?.state ?? 'aucun';
-  const canRelance = canMail && !!lastOut && state !== 'stop' && state !== 'rebond';
+  // Le titulaire du dossier (04/12) : celui qui a écrit en dernier. Les autres voient le fil, sans relancer ni répondre.
+  const mine = !lastOut?.sent_by || lastOut.sent_by === userId;
+  const canRelance = canMail && mine && !!lastOut && state !== 'stop' && state !== 'rebond';
   const fdate = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return (
     <div className={`${autoOpen ? 'border-b pb-3' : 'border-t pt-2'} border-slate-100 space-y-1.5`}>
       <div className="flex items-center gap-2 flex-wrap">
         <p className="text-[11px] font-medium text-slate-500">Échanges par e-mail{rows.length > 1 ? ` · ${rows.length}` : ''}</p>
         {state !== 'aucun' && <span className="text-[11px]" style={{ color: EXCHANGE_COLOR[state] }} title={EXCHANGE_HELP[state]}>{EXCHANGE_LABEL[state]}{(state === 'contacte' || state === 'a_relancer') && summary ? ` · J-${summary.days}` : ''}</span>}
+        {!mine && lastOut?.sender_name && <span className="ml-auto text-[11px] text-slate-400" title="Celui qui a écrit en dernier relance et répond ; les autres lisent.">dossier de {lastOut.sender_name}</span>}
         {canRelance && (
           <button onClick={() => onRelance({ id: lastOut!.id, subject: lastOut!.subject })} className={`ml-auto flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border ${state === 'a_relancer' ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`} title={state === 'a_relancer' ? EXCHANGE_HELP.a_relancer : 'Un nouvel e-mail dans le même fil, sous le précédent'}>
             <Reply className="w-3 h-3" /> Relancer
@@ -1135,7 +1145,7 @@ function Exchanges({ contactId, refresh, summary, onRelance, canMail, autoOpen }
           const expanded = open === r.id;
           return (
             <li key={r.id} className={`rounded-lg border px-2 py-1.5 ${incoming ? (r.classification === 'reponse' || !r.classification ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-slate-50') : 'border-slate-200 bg-white'}`}>
-              {incoming && (r.classification === 'reponse' || !r.classification) && canMail && (
+              {incoming && (r.classification === 'reponse' || !r.classification) && canMail && mine && (
                 <button onClick={() => onRelance({ id: r.id, subject: r.subject, mode: 'reponse', to: r.from_email })} className="float-right ml-2 flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50" title="Répondre dans le même fil"><Reply className="w-3 h-3" /> Répondre</button>
               )}
               <button onClick={() => setOpen(expanded ? null : r.id)} className="w-full text-left">
