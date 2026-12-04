@@ -53,6 +53,13 @@ export function recipientOptions(c: ContactLike): RecipientOption[] {
   return out.sort((a, b) => rank(a) - rank(b));
 }
 
+/** LE DÉCIDEUR NOMMÉ (04/12, Channing : « les diffusions ne doivent concerner que les prospects et partenaires dont nous
+ *  avons le contact précis — responsable VO, acheteur VO, manager — pas juste un mail général ») : une personne nommée,
+ *  acheteur ou responsable, à une adresse qui n'est pas générale. Null sinon : la fiche n'entre pas dans une diffusion. */
+export function directRecipient(c: ContactLike): RecipientOption | null {
+  return recipientOptions(c).find((o) => !!o.name && !o.generic && (o.role === 'acheteur' || o.role === 'responsable')) ?? null;
+}
+
 /** Ordre de préférence : acheteur, responsable, interlocuteur principal nommé, personne au rôle inconnu, adresse générale, vendeur. */
 function rank(o: RecipientOption): number {
   if (o.role === 'acheteur') return 0;

@@ -15,7 +15,7 @@ import { loadNetwork, KIND_LABEL, RELATION_LABEL, relationLevelOf, type NetworkC
 import { listCarteExchanges } from '../services/dossierEmails';
 import { exchangeSummary, exchangeChip, type ExchangeSummary } from '../lib/network/exchanges';
 import { audienceFor, brandsOfVehicles, vehiclesParagraph, RECENT_CONTACT_DAYS, type AudienceEntry } from '../lib/network/wanted';
-import { recipientOptions } from '../lib/network/recipients';
+import { directRecipient } from '../lib/network/recipients';
 import { COUNTRY_NAMES } from '../data/cities';
 import type { OfferVehicle } from '../lib/offers/parseSupplierFile';
 
@@ -47,9 +47,12 @@ export function OfferDiffusion({ vehicles }: { vehicles: OfferVehicle[] }) {
   useEffect(() => { setBrands(null); }, [offerBrands]);
   const activeBrands = brands ? offerBrands.filter((b) => brands.has(b)) : offerBrands;
 
-  // L'audience de ces marques, puis les filtres de l'onglet.
-  const audience = useMemo<AudienceEntry<NetworkContact>[]>(() => (contacts ? audienceFor(contacts, activeBrands, (c) => recipientOptions(c).length > 0, (id) => sums.get(id)).filter((a) => !a.excluded) : []), [contacts, activeBrands, sums]);
-  const excludedCount = useMemo(() => (contacts ? audienceFor(contacts, activeBrands, (c) => recipientOptions(c).length > 0, (id) => sums.get(id)).filter((a) => a.excluded).length : 0), [contacts, activeBrands, sums]);
+  // L'audience de ces marques — DÉCIDEUR NOMMÉ seulement (acheteur VO, responsable VO, manager : jamais une adresse
+  // générale, 04/12) —, puis les filtres de l'onglet. Les fiches sans décideur nommé sont comptées, pas listées.
+  const all = useMemo(() => (contacts ? audienceFor(contacts, activeBrands, () => true, (id) => sums.get(id)) : []), [contacts, activeBrands, sums]);
+  const audience = useMemo<AudienceEntry<NetworkContact>[]>(() => all.filter((a) => !a.excluded && !!directRecipient(a.c)), [all]);
+  const excludedCount = useMemo(() => all.filter((a) => a.excluded && !!directRecipient(a.c)).length, [all]);
+  const noDecider = useMemo(() => all.filter((a) => !directRecipient(a.c)).length, [all]);
   const q = query.trim().toLowerCase();
   const shown = useMemo(() => audience
     .filter((a) => (countries.size === 0 || countries.has(a.c.country)) && (kinds.size === 0 || kinds.has(a.c.kind)) && (levels.size === 0 || levels.has(relationLevelOf(a.c.relation) ?? 'donnees'))
@@ -74,8 +77,8 @@ export function OfferDiffusion({ vehicles }: { vehicles: OfferVehicle[] }) {
     <div className="space-y-4">
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm px-4 py-3 space-y-3 text-sm">
         <div className="flex items-center gap-3 flex-wrap">
-          <h2 className="text-sm font-semibold text-slate-800">À qui diffuser</h2>
-          <span className="text-xs text-slate-500">{shown.length} destinataire{shown.length > 1 ? 's' : ''} sur {audience.length} acheteur{audience.length > 1 ? 's' : ''} {activeBrands.join(' / ') || '—'} de la Carte{excludedCount ? ` · ${excludedCount} écartée${excludedCount > 1 ? 's' : ''} (ne plus écrire, adresse en erreur)` : ''}{unchecked.size ? ` · ${unchecked.size} écrite${unchecked.size > 1 ? 's' : ''} cette semaine, décochée${unchecked.size > 1 ? 's' : ''}` : ''}</span>
+          <h2 className="text-sm font-semibold text-slate-800" title="Seules les fiches avec un décideur nommé (acheteur VO, responsable VO, manager) à son adresse : jamais une adresse générale (info@, verkoop@…). Ajoute la personne sur la fiche pour l'inclure.">À qui diffuser</h2>
+          <span className="text-xs text-slate-500">{shown.length} destinataire{shown.length > 1 ? 's' : ''} sur {audience.length} acheteur{audience.length > 1 ? 's' : ''} {activeBrands.join(' / ') || '—'} de la Carte{noDecider ? ` · ${noDecider} sans décideur nommé, hors diffusion` : ''}{excludedCount ? ` · ${excludedCount} écartée${excludedCount > 1 ? 's' : ''} (ne plus écrire, adresse en erreur)` : ''}{unchecked.size ? ` · ${unchecked.size} écrite${unchecked.size > 1 ? 's' : ''} cette semaine, décochée${unchecked.size > 1 ? 's' : ''}` : ''}</span>
           <div className="relative ml-auto">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nom, ville, interlocuteur…" className="pl-7 pr-7 py-1 rounded-lg border border-slate-300 text-xs w-56" />

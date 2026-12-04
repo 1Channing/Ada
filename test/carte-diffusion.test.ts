@@ -1,6 +1,7 @@
 /** « Cherche » et diffusion par marques (04/12) : marques déduites ou posées, audience d'une offre, paragraphe véhicules. */
 import { soldBrands, wantedBrands, wantedIsDeduced, audienceFor, brandsOfVehicles, vehiclesParagraph } from '../src/lib/network/wanted';
 import type { ExchangeSummary } from '../src/lib/network/exchanges';
+import { directRecipient } from '../src/lib/network/recipients';
 let fails = 0;
 const ok = (cond: boolean, what: string, got?: unknown) => { if (cond) console.log(`✓ ${what}`); else { fails++; console.error(`✗ ${what}${got !== undefined ? ` — obtenu : ${JSON.stringify(got)}` : ''}`); } };
 const NOW = Date.parse('2026-12-04T12:00:00Z');
@@ -25,5 +26,13 @@ ok(audienceFor([reiterer], [], (c) => !!c.email, () => undefined, NOW).length ==
 ok(brandsOfVehicles([{ brand: 'bmw' }, { brand: 'BMW' }, { brand: 'Mini' }]).join() === 'BMW,MINI', 'marques d\'une sélection, dédoublonnées');
 const p = vehiclesParagraph([{ brand: 'BMW', model: 'iX3', year: 2023, km: 25_000, fuel: 'ELECTRIQUE' }, { brand: 'BMW', model: 'iX3', year: 2024, km: 12_000, fuel: 'ELECTRIQUE' }, { brand: 'BMW', model: 'X1', year: null, km: null, fuel: null }, { brand: 'MINI', model: 'MINI', year: 2022, km: 30_000, fuel: 'Électrique' }]);
 ok(/^• 2 × BMW iX3 · 2023–2024 · 12[\s\u202f]000–25[\s\u202f]000 km · Electrique\n• 1 × BMW X1\n• 1 × MINI · 2022 · 30[\s\u202f]000 km · Électrique$/.test(p), 'paragraphe véhicules : par modèle, compte, années, km, énergie ; « MINI MINI » une fois ; un seul km sans tiret', p);
+// Décideur nommé seulement (04/12) : acheteur / responsable nommé à son adresse ; jamais info@ ni un vendeur.
+const generic = { name: 'Autohaus Grundmeier', contact_name: null, email: 'grundmeier@suzuki-handel.de', people: [] };
+const josip = { name: 'BMW Reiterer', contact_name: null, email: 'office@reiterer.at', people: [{ name: 'Josip Jelica', role: 'Gebrauchtwagenmanager', phone: '', email: 'josip.jelica@reiterer.bmw.at' }] };
+const buyer = { name: 'Amplitude Auto Troyes', contact_name: 'Fabien Lonchampt — acheteur VO', email: 'f.lonchampt@amplitude.fr', people: [] };
+const seller = { name: 'Garage X', contact_name: 'Marc — vendeur', email: 'marc@x.fr', people: [] };
+ok(directRecipient(generic) === null && directRecipient(seller) === null, 'adresse générale ou vendeur : pas de décideur → hors diffusion');
+ok(directRecipient(josip)?.email === 'josip.jelica@reiterer.bmw.at' && directRecipient(josip)?.role === 'responsable', 'manager nommé à son adresse → décideur', directRecipient(josip));
+ok(directRecipient(buyer)?.role === 'acheteur', 'acheteur VO nommé sur l\'adresse principale → décideur', directRecipient(buyer));
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);
