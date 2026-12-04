@@ -46,6 +46,10 @@ interface QueuedMail {
 // relances/ (26/11) : PDF joints aux relances groupées de la Carte.
 const ALLOWED_PREFIXES = ['transactions/', 'dossiers/', 'contacts/', 'relances/', 'achats/'];
 const STUCK_MS = 10 * 60 * 1000;
+/** Erreurs passagères de Google (jeton, 5xx, réseau) : on réessaie ; tout le reste échoue tout de suite. */
+const TRANSIENT = /internal_failure|internal error|backend error|temporarily|rate ?limit|Gmail 5\d\d|ECONNRESET|ETIMEDOUT|fetch failed|socket hang up/i;
+const MAX_TRIES = 3;
+const retries = new Map<string, number>();
 
 let running = false;
 
@@ -162,6 +166,17 @@ async function tick(creds: Creds): Promise<void> {
         console.warn(`[MAIL] envoyé : « ${m.subject} » → ${m.to_email} de ${m.sender_email} (${(m.attachments ?? []).length} pièce(s))`);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
+        // PANNE PASSAGÈRE DE GOOGLE (04/12, « Google refuse le jeton : internal_failure » sur une réponse, les trois
+        // envois précédents du même compte passés) : l'e-mail retourne en file, jusqu'à trois essais espacés d'un
+        // passage (20 s) ; l'échec n'est posé qu'après. Un refus de droit ou d'adresse, lui, échoue tout de suite.
+        const tries = (retries.get(m.id) ?? 0) + 1;
+        if (TRANSIENT.test(msg) && tries <= MAX_TRIES) {
+          retries.set(m.id, tries);
+          await supabase.from('dossier_emails').update({ status: 'queued', error: `Google indisponible (${msg.slice(0, 120)}) — nouvel essai ${tries}/${MAX_TRIES}` } as never).eq('id', m.id);
+          console.warn(`[MAIL] panne passagère sur « ${m.subject} » → ${m.to_email} : ${msg} — remis en file (essai ${tries}/${MAX_TRIES})`);
+          continue;
+        }
+        retries.delete(m.id);
         await supabase.from('dossier_emails').update({ status: 'failed', error: msg.slice(0, 1000) } as never).eq('id', m.id);
         console.warn(`[MAIL] échec « ${m.subject} » → ${m.to_email} : ${msg}`);
         // Boîte à apprendre (02/10) : un e-mail en échec attend une action de

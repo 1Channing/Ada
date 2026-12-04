@@ -23,7 +23,7 @@ import { ShowcaseModal } from '../components/ShowcaseModal';
 import { GroupMailModal, type ReplyTarget } from '../components/GroupMailModal';
 import { recipientOptions } from '../lib/network/recipients';
 import { mergeContacts, mergeNotes, patchFromRow, type ContactRow } from '../lib/network/liveContacts';
-import { listContactExchanges, listCarteExchanges, type ContactExchange, type ExchangeLite } from '../services/dossierEmails';
+import { listContactExchanges, listCarteExchanges, retryDossierEmail, type ContactExchange, type ExchangeLite } from '../services/dossierEmails';
 import { exchangeSummary, exchangeChip, contactIdOf, EXCHANGE_COLOR, EXCHANGE_HELP, EXCHANGE_LABEL, type ExchangeSummary } from '../lib/network/exchanges';
 import { listLatestStockRuns, listLatestStockRunsFor, listRunningStockRuns, subscribeDealerScans, isDealerScanning, activeDealerScans, queueDealerScans, queuedDealerScans, cancelQueuedDealerScans, type LatestStockRun } from '../services/dealerStock';
 import {
@@ -1145,6 +1145,10 @@ function Exchanges({ contactId, refresh, summary, onRelance, canMail, autoOpen }
           const expanded = open === r.id;
           return (
             <li key={r.id} className={`rounded-lg border px-2 py-1.5 ${incoming ? (r.classification === 'reponse' || !r.classification ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-slate-50') : 'border-slate-200 bg-white'}`}>
+              {/* ENVOI EN ÉCHEC (04/12, « le mail n'est pas parti ») : « Renvoyer » remet la ligne en file, le worker la reprend dans les 20 s. */}
+              {!incoming && r.status === 'failed' && canMail && (
+                <button onClick={() => void retryDossierEmail(r.id).then((err) => { if (err) alert(err); else setRows((cur) => cur.map((x) => (x.id === r.id ? { ...x, status: 'queued', error: null } : x))); })} className="float-right ml-2 flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border border-red-300 bg-white text-red-700 hover:bg-red-50" title={`Échec : ${r.error ?? ''} — renvoyer le même e-mail`}><Reply className="w-3 h-3" /> Renvoyer</button>
+              )}
               {incoming && (r.classification === 'reponse' || !r.classification) && canMail && mine && (
                 <button onClick={() => onRelance({ id: r.id, subject: r.subject, mode: 'reponse', to: r.from_email, text: r.body })} className="float-right ml-2 flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50" title="Répondre dans le même fil"><Reply className="w-3 h-3" /> Répondre</button>
               )}
