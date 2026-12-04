@@ -17,7 +17,7 @@
  * dans src/lib/mail/groupTemplates.ts. Rappel affiché : un e-mail par destinataire, expéditeur = compte connecté,
  * signature du compte (image déposée dans Mon compte + signature Gmail) ajoutée par le serveur.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Mail, Loader2, Check, AlertTriangle, Paperclip, FileText, Trash2, Sparkles, Languages } from 'lucide-react';
 import { useAuth } from '../services/auth';
 import { recipientOptions, defaultRecipient, recipientFirstName, type RecipientOption } from '../lib/network/recipients';
@@ -43,8 +43,22 @@ function defaultLang(kind: ContactKind, members: NetworkContact[]): MailLang {
  *  l'e-mail précédent de la fiche ; la fenêtre s'ouvre sur le modèle Relance, objet « Re: … », et le worker empile
  *  l'envoi sous le premier e-mail chez le destinataire (In-Reply-To, même fil Gmail). */
 export type ReplyTarget = { id: string; subject: string; /** relance (défaut) = modèle Relance ; reponse = réponse à un mail reçu. */ mode?: 'relance' | 'reponse'; /** L'adresse qui nous a écrit (réponse) : proposée en premier. */ to?: string | null; /** Le texte reçu (réponse) : Dana le lit pour répondre à ce qu'il dit. */ text?: string | null };
-export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, theme, extraParagraph, title, unchecked, hints }: {
+/** EN LIGNE (04/12, Channing : « plutôt que d'ouvrir un pop-up, un onglet Diffusion ») : le même composeur, sans voile ni
+ *  fenêtre, posé dans une page ; les destinataires peuvent changer pendant qu'on écrit (filtres de l'onglet). */
+export function GroupMailModal(props: Parameters<typeof GroupMailComposer>[0]) {
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onClick={props.onClose}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <GroupMailComposer {...props} />
+      </div>
+    </div>
+  );
+}
+
+export function GroupMailComposer({ contacts, scope, onClose, replyTo, replyFor, theme, extraParagraph, title, unchecked, hints, embedded }: {
   contacts: NetworkContact[]; scope: string; onClose: () => void; replyTo?: ReplyTarget | null;
+  /** Posé dans une page (onglet Diffusion) : pas de croix, « Fermer » devient « Nouvelle diffusion », les destinataires suivent la liste reçue. */
+  embedded?: boolean;
   /** Relance groupée dans les fils (03/12) : l'e-mail précédent de chaque fiche, pour que chaque relance s'empile sous le sien. */
   replyFor?: (c: NetworkContact) => { id: string } | null;
   /** Thème d'ouverture (défaut : Achat ; Relance pour la relance groupée des « à relancer »). */
@@ -74,6 +88,18 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
     return opts.find((o) => o.key === chosen[c.id]) ?? (replyTo?.to ? opts.find((o) => o.email.toLowerCase() === replyTo.to!.toLowerCase()) ?? null : null) ?? defaultRecipient(c);
   };
   const [picked, setPicked] = useState<Set<string>>(() => new Set(withMail.filter((c) => !unchecked?.has(c.id)).map((c) => c.id)));
+  // En ligne : la liste reçue change avec les filtres — une fiche qui arrive est cochée (sauf écrite depuis peu), une fiche qui part est oubliée ; les décoches de la main sont gardées.
+  const known = useRef<Set<string>>(new Set(withMail.map((c) => c.id)));
+  useEffect(() => {
+    if (!embedded) return;
+    const ids = new Set(withMail.map((c) => c.id));
+    setPicked((p) => {
+      const n = new Set([...p].filter((id) => ids.has(id)));
+      for (const id of ids) if (!known.current.has(id) && !unchecked?.has(id)) n.add(id);
+      return n;
+    });
+    known.current = ids;
+  }, [embedded, withMail, unchecked]);
   // Un brouillon par catégorie présente, pré-rempli avec le modèle de la catégorie.
   const kinds = useMemo(() => (Object.keys(KIND_LABEL) as ContactKind[]).filter((k) => withMail.some((c) => c.kind === k)), [withMail]);
   const [drafts, setDrafts] = useState<Partial<Record<ContactKind, Draft>>>(() => {
@@ -93,6 +119,22 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
     return d;
   });
   const [tab, setTab] = useState<ContactKind | null>(kinds[0] ?? null);
+  // En ligne : une catégorie qui apparaît reçoit son brouillon (modèle du thème, paragraphe de l'offre compris).
+  useEffect(() => {
+    if (!embedded) return;
+    setDrafts((d) => {
+      let next = d;
+      for (const k of kinds) {
+        if (next[k]) continue;
+        const lang = defaultLang(k, withMail.filter((c) => c.kind === k));
+        let body = groupTemplate(theme ?? 'achat', k, lang).body;
+        if (extraParagraph?.trim()) { const [hello, ...rest] = body.split('\n\n'); body = [hello, extraParagraph.trim(), ...rest].join('\n\n'); }
+        next = { ...next, [k]: { ...groupTemplate(theme ?? 'achat', k, lang), body, lang, theme: theme ?? 'achat' } };
+      }
+      return next;
+    });
+    setTab((t) => (t && kinds.includes(t) ? t : kinds[0] ?? null));
+  }, [embedded, kinds, withMail, theme, extraParagraph]);
   const [sending, setSending] = useState(false);
   const [batch, setBatch] = useState<{ id: string; rows: Array<{ id: string; to_email: string; status: string; error: string | null }> } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -199,8 +241,7 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
   const previewFor = tab ? recipients.find((c) => c.kind === tab) ?? withMail.find((c) => c.kind === tab) : undefined;
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+    <>
         <div className="flex items-start justify-between px-5 py-4 border-b border-slate-200">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2"><Mail className="w-5 h-5 text-brand-ocean" /> {title ?? (single ? (replyTo ? `${replyTo.mode === 'reponse' ? 'Réponse' : 'Relance'} à ${single.name}` : `E-mail à ${single.name}`) : 'Relance groupée')}</h2>
@@ -209,7 +250,7 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
             )}
             <p className="text-xs text-slate-500 mt-0.5">{scope} · {withMail.length} contact{withMail.length > 1 ? 's' : ''} avec une adresse{contacts.length > withMail.length ? ` (${contacts.length - withMail.length} sans adresse, hors envoi)` : ''}. <span className="font-medium text-slate-700">Un e-mail séparé par destinataire : personne ne voit les autres</span> (ni en copie, ni en Cci — chaque message n'a qu'une adresse). Expéditeur : <span className="font-medium text-slate-700">{email ?? '—'}</span> (le compte connecté, vérifié par le serveur). Ta signature (image de Mon compte, et signature Gmail) est ajoutée sous chaque e-mail.</p>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"><X className="w-5 h-5" /></button>
+          {!embedded && <button onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"><X className="w-5 h-5" /></button>}
         </div>
         {batch ? (
           <div className="px-5 py-4 overflow-auto space-y-3">
@@ -223,10 +264,10 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
                 </li>
               ))}
             </ul>
-            <button onClick={onClose} className="text-sm px-3 py-1.5 rounded-lg bg-slate-900 text-white">Fermer</button>
+            <button onClick={embedded ? () => setBatch(null) : onClose} className="text-sm px-3 py-1.5 rounded-lg bg-slate-900 text-white">{embedded ? 'Nouvelle diffusion' : 'Fermer'}</button>
           </div>
         ) : (
-          <div className="flex-1 min-h-0 grid md:grid-cols-[280px_1fr]">
+          <div className={`flex-1 min-h-0 grid md:grid-cols-[300px_1fr] ${embedded ? 'max-h-[75vh]' : ''}`}>
             <div className="border-r border-slate-200 overflow-auto p-3 space-y-1">
               <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
                 <span>{recipients.length} coché{recipients.length > 1 ? 's' : ''}</span>
@@ -341,7 +382,6 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </>
   );
 }
