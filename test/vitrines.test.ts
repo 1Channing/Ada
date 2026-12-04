@@ -1868,6 +1868,23 @@ console.log('\n=== SUÈDE (02/12) : KARLSKRONA BILCENTER, FLUX NEXT.JS « siteVe
   ok(pg?.price === 98000 && pg.km === 133300 && pg.year === 2016 && pg.gearbox === 'Manuelle' && pg.plate === 'PAE971' && pg.power_ch === 131 && pg.location === 'Karlskrona' && pg.url === 'https://kb2.test/fordon/s-19560081'
     && pg.listed_at === '2026-11-29T16:04:48.000Z' && cx?.body === 'neuve' && cx.km === null && cx.gearbox === 'Automatique' && cx.title.endsWith(' · TVA récupérable'),
     'Karlskrona : prix, km (attributes.mileageKm), boîte, plaque, chevaux, agence, date ; neuve sans km ; TVA récupérable', [pg?.km, cx?.body, cx?.title]);
+  // 04/12 (« ajoute les utilitaires ») : la page /lastbilar (types TransportVehicle + Camper, un seul vendeur source) — seuls
+  // les utilitaires légers sont pris ; camions, remorques et carrosseries écartés et comptés ; un autre vendeur source ignoré.
+  const lv = (id: string, title: string, w: number | null, dealer = 'd1', type = 'TransportVehicle') => veh(id, type, title, { sourceDealerCode: dealer, bodyType: 'Transportbil - Skåp', attributes: { hp: 136, mileageKm: 80000, year: 2020, priceSek: 250000, totalWeightKg: w } });
+  const flight2 = `4:["$","main",null,{"children":[["$","section",null,{"sourceDealerCodes":["d1"],"vehicleTypes":["TransportVehicle","Camper"],"vehicles":[]}]],"page":{"siteVehicles":${JSON.stringify([
+    lv('201', 'Iveco Daily 35S14 Skåpbil Kyl/Frysbil', 3500), lv('202', 'Volvo FH13 500 6x2 Dragbil I-Save', null), lv('203', 'Ford Transit Custom 2.0 TDCi 130hk', null),
+    lv('204', 'Övriga Nytt Kranflak Hiab eX.232 Kran', null), lv('205', 'Iveco Daily 72C18 Tippbil', null), lv('206', 'Volkswagen Crafter 2.0 TDI', null, 'd2'),
+    lv('207', 'Adria Matrix Plus 670 SL', null, 'd1', 'Camper')])}}}]\n`;
+  const url2 = 'https://kb2.test/lastbilar';
+  pages[url2] = `<!DOCTYPE html><html><body><script>self.__next_f.push([1,${JSON.stringify(flight2)}])</script></body></html>`;
+  const r2 = await dsv.fetchDealerStock(url2);
+  ok(r2.vehicles.map((v) => v.external_id).sort().join() === '201,203,207' && r2.vehicles.find((v) => v.external_id === '201')?.body === 'utilitaire' && r2.vehicles.find((v) => v.external_id === '207')?.body === 'camping-car'
+    && r2.warnings.some((w) => /3 poids lourd\(s\), remorque\(s\) ou carrosserie\(s\) écarté\(s\)/.test(w)),
+    'Karlskrona /lastbilar : utilitaires légers gardés (Daily 3,5 t, Transit Custom), camping-car gardé ; tracteur FH, grue, Daily 7,2 t écartés ; autre vendeur source ignoré', [r2.vehicles.map((v) => v.external_id), r2.warnings]);
+  ok(dsv.isLightCommercial('Iveco Daily 35S16 Hi-Matic Skåp', null) && !dsv.isLightCommercial('Iveco Daily 72C18 A8 Skåpbil', null) && !dsv.isLightCommercial('Scania R560 6x2*4 Skåpbil', null)
+    && dsv.isLightCommercial('Mercedes-Benz Sprinter 316 CDI', null) && !dsv.isLightCommercial('Övriga Nya Maskinflak med fastramp', null) && !dsv.isLightCommercial('Volvo FM 380', 3400 + 23600)
+    && dsv.isLightCommercial('Okänd skåpbil', 3100) && !dsv.isLightCommercial('Okänd skåpbil', null),
+    'Utilitaire léger : poids d\'abord (≤ 3,5 t), sinon modèle d\'utilitaire connu ; Daily selon son code (35 / 72) ; titre muet = écarté');
 }
 
 console.log('\n=== ALLEMAGNE (30/11) : FAHRZEUGBÖRSE OFFICIELLE SUZUKI (suzukide), PORTAIL → N° DE CONCESSION → VOITURES PAR 12 ===\n');

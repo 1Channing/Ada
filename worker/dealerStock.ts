@@ -5765,7 +5765,21 @@ async function scrapeKbCards(url: string, firstHtml: string, onProgress?: StockP
 interface SiteVehicle {
   id?: string | number; href?: string; title?: string; brand?: string; year?: string | number; mileage?: string; price?: string; priceAmount?: number | null;
   isLeasing?: boolean; isNew?: boolean; isVat?: boolean; location?: string; registrationNumber?: string; gearBox?: string; fuel?: string; enginePower?: string;
-  bodyType?: string; vehicleType?: string; imageSrc?: string; publishedDate?: string; attributes?: { hp?: number | null; mileageKm?: number | null; year?: number | null; priceSek?: number | null };
+  bodyType?: string; vehicleType?: string; imageSrc?: string; publishedDate?: string; sourceDealerCode?: string | null;
+  attributes?: { hp?: number | null; mileageKm?: number | null; year?: number | null; priceSek?: number | null; totalWeightKg?: number | null };
+}
+/** UTILITAIRE LÉGER (04/12, Channing : « ajoute les utilitaires » — Karlskrona Bilcenter : sur 185 « véhicules de transport »,
+ *  152 camions (Volvo FH / FM, Scania, Iveco 7,2 t…) et une trentaine de remorques, bennes et grues ; 3 utilitaires de 3,5 t).
+ *  Gardé : 3,5 t au plus quand le poids est connu ; sinon un modèle d'utilitaire connu (Transit, Sprinter, Daily 35…). Écarté :
+ *  tracteur, porteur, remorque, carrosserie seule — et, dans le doute, un titre qui ne dit pas un utilitaire. */
+const HEAVY_TRUCK = /\b(FH|FM|FMX|FL|FE)\d*\b|\b(Scania|DAF|Actros|Arocs|Atego|Axor|TGX|TGS|TGM|TGL)\b|\b[468]x[246]\b|dragbil|lastväxlar|tippkärra|tippvagn|kranflak|kranbil|maskinflak|schaktflak|containerjigg|kranskopa|axlad|släp|trailer|påhängsvagn|garagebärgare/i;
+const LIGHT_VAN = /\b(Transit|Tourneo|Transporter|Crafter|Caddy|Multivan|Sprinter|Vito|Citan|Doblo|Ducato|Fiorino|Scudo|Talento|Master|Trafic|Kangoo|Boxer|Partner|Expert|Jumper|Jumpy|Berlingo|Proace|Hiace|Vivaro|Movano|Combo|NV200|NV300|NV400|Primastar|Interstar|Townstar|eDeliver|Deliver|Daily)\b/i;
+export function isLightCommercial(title: string, weightKg?: number | null): boolean {
+  if (weightKg != null && weightKg > 0) return weightKg <= 3500;
+  const daily = title.match(/\bDaily\s+(\d{2})[A-Z]/i);
+  if (daily) return Number(daily[1]) <= 35; // « 35S14 » = 3,5 t ; « 72C18 » = 7,2 t
+  if (HEAVY_TRUCK.test(title)) return false;
+  return LIGHT_VAN.test(title);
 }
 /** Flux Next.js d'une page (chaînes de « self.__next_f.push([1,"…"]) » mises bout à bout). */
 export function nextFlight(html: string): string {
@@ -5791,34 +5805,40 @@ function jsonArraysAfter(text: string, key: string): unknown[][] {
   }
   return out;
 }
-export function parseSiteVehicles(html: string, url: string): { vehicles: DealerVehicle[]; kept: string[]; total: number } {
+export function parseSiteVehicles(html: string, url: string): { vehicles: DealerVehicle[]; kept: string[]; total: number; heavy: number } {
   const flight = nextFlight(html);
   const arrays = jsonArraysAfter(flight, 'siteVehicles').filter((a) => a.length && typeof a[0] === 'object' && a[0] !== null && 'priceAmount' in (a[0] as object));
   const all = (arrays.sort((x, y) => y.length - x.length)[0] ?? []) as SiteVehicle[];
-  let kept: string[] = [];
+  let kept: string[] = [], dealers: string[] = [];
   try { kept = JSON.parse(flight.match(/"vehicleTypes":(\[[^\]]*\])/)?.[1] ?? '[]') as string[]; } catch { kept = []; }
+  // La section peut aussi se limiter à un vendeur source (04/12 : /lastbilar = « mellstorsas-tf » seulement).
+  try { dealers = JSON.parse(flight.match(/"sourceDealerCodes":(\[[^\]]*\])/)?.[1] ?? '[]') as string[]; } catch { dealers = []; }
   const origin = new URL(url).origin;
   const vehicles: DealerVehicle[] = [];
+  let heavy = 0;
   for (const x of all) {
     if (x.id == null || (kept.length && !kept.includes(String(x.vehicleType)))) continue;
+    if (dealers.length && !dealers.includes(String(x.sourceDealerCode ?? ''))) continue;
     if (x.isLeasing && !x.priceAmount) continue; // mensualité seule : pas un prix de vente
     const title = (x.title ?? '').replace(/\s+/g, ' ').trim();
+    if (x.vehicleType === 'TransportVehicle' && !isLightCommercial(title, x.attributes?.totalWeightKg)) { heavy++; continue; }
     const price = priceOrNull(x.priceAmount ?? x.attributes?.priceSek);
     const km = x.attributes?.mileageKm ?? (x.mileage ? (num(x.mileage) ?? 0) * 10 || null : null);
     vehicles.push({
       external_id: String(x.id), url: x.href ? `${origin}${x.href}` : null, title: `${title}${x.isVat ? ' · TVA récupérable' : ''}`,
       brand: x.brand ?? splitTitle(title).brand, model: splitTitle(title).model, price, currency: 'SEK', km,
       year: num(x.attributes?.year ?? x.year), fuel: x.fuel || null, gearbox: gearboxOf(x.gearBox || null) ?? seTitleGearbox(title),
-      plate: x.registrationNumber || null, vin: null, body: x.isNew ? 'neuve' : x.vehicleType === 'TransportVehicle' ? 'utilitaire' : x.bodyType || null,
+      plate: x.registrationNumber || null, vin: null, body: x.isNew ? 'neuve' : x.vehicleType === 'TransportVehicle' ? 'utilitaire' : x.vehicleType === 'Camper' ? 'camping-car' : x.bodyType || null,
       image: x.imageSrc ?? null, listed_at: x.publishedDate ? new Date(x.publishedDate).toISOString() : null,
       status: price == null ? 'price_on_request' : null, power_ch: x.attributes?.hp ?? powerFromText(x.enginePower ?? title), location: placeCase(x.location),
     });
   }
-  return { vehicles, kept, total: all.length };
+  return { vehicles, kept, total: all.length, heavy };
 }
 function scrapeSiteVehicles(url: string, firstHtml: string): DealerStockResult {
   const r = parseSiteVehicles(firstHtml, url);
   const warnings = r.kept.length ? [`page limitée aux types ${r.kept.join(', ')} : ${r.vehicles.length} véhicules sur ${r.total} du site`] : [];
+  if (r.heavy) warnings.push(`${r.heavy} poids lourd(s), remorque(s) ou carrosserie(s) écarté(s) : seuls les utilitaires légers (3,5 t au plus) sont pris`);
   if (!r.total) warnings.push('tableau « siteVehicles » introuvable dans la page');
   return { provider: 'sitevehicles', total: r.vehicles.length, declared: r.vehicles.length, vehicles: r.vehicles, pages: 1, warnings };
 }
