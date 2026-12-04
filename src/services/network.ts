@@ -54,6 +54,8 @@ export interface NetworkContact {
   models: NetworkContactModel[];
   /** Interlocuteurs EN PLUS du contact principal (08/10, signalement Achille). Absent tant que le SQL du 08/10 n'est pas collé. */
   people?: NetworkContactPerson[];
+  /** CE QU'ELLE CHERCHE (04/12, listes de diffusion par marques) : null = déduit de ce qu'elle vend, [] = rien, sinon posé. Absent tant que le SQL du 04/12 n'est pas collé. */
+  wanted_brands?: string[] | null;
   /** D'où vient le contact (16/10) : saisi par l'équipe, ou ajouté par Ada / Dana (badge « IA »). Absent tant que le SQL du 16/10 n'est pas collé. */
   source?: ContactSource;
   ai_added_at?: string | null;
@@ -274,6 +276,13 @@ function frenchDbError(msg: string): string {
 }
 
 /** Fréquence du relevé automatique de la vitrine (03/11) : quotidien / hebdomadaire / arrêté. Colonne absente = dit. */
+/** « Cherche » (04/12) : les marques qu'une fiche achète ; null = revenir au déduit. */
+export async function setWantedBrands(contactId: string, brands: string[] | null): Promise<string | null> {
+  const { error } = await sb.from('network_contacts').update({ wanted_brands: brands, updated_at: new Date().toISOString() } as never).eq('id', contactId);
+  if (!error) return null;
+  return /wanted_brands/.test(error.message) ? '« Cherche » : colle le SQL du 04/12 (carte_cherche) pour enregistrer les marques.' : error.message;
+}
+
 export async function setStockFrequency(contactId: string, freq: 'daily' | 'weekly' | 'off'): Promise<string | null> {
   const { error } = await sb.from('network_contacts').update({ stock_frequency: freq }).eq('id', contactId);
   if (!error) return null;

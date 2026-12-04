@@ -6,6 +6,15 @@ import { missingForSite } from '../lib/offers/showcaseCompleteness';
 import { BODY_TYPES } from '../lib/study-core/bodyTypes';
 import { listShowcase, publishToShowcase, unpublishFromShowcase, reorderShowcase, setShowcaseNote, setShowcaseTitle, showcaseTitle, setShowcasePrice, setShowcaseVehicle, snapshotVehicle, addShowcasePhotos, removeShowcasePhoto, reorderShowcasePhotos, addManualShowcase, type IntraItem, type IntraDraft } from '../services/intra';
 import { useAuth } from '../services/auth';
+// DIFFUSION AUX ACHETEURS (04/12, Channing : « demain quand on aura des offres BMW, cela enverra à tous les acheteurs BMW ») :
+// l'audience = les fiches de la Carte qui cherchent une des marques des véhicules retenus ; la fenêtre d'envoi de la Carte.
+import { GroupMailModal } from '../components/GroupMailModal';
+import { loadNetwork, type NetworkContact } from '../services/network';
+import { listCarteExchanges } from '../services/dossierEmails';
+import { exchangeSummary, type ExchangeSummary } from '../lib/network/exchanges';
+import { audienceFor, brandsOfVehicles, vehiclesParagraph, RECENT_CONTACT_DAYS } from '../lib/network/wanted';
+import { recipientOptions } from '../lib/network/recipients';
+import { Users } from 'lucide-react';
 import { recordLearningCaseFromApp } from '../services/learningCases';
 import { listRefBrandModels } from '../services/workflow';
 import {
@@ -136,6 +145,31 @@ export function Offres() {
   // INTRA (12/10 soir) : la vitrine de l'Accueil MC Export — ce qui y est déjà, et ce que cette offre y publie.
   const [showcase, setShowcase] = useState<IntraItem[]>([]);
   const [showcaseError, setShowcaseError] = useState<string | null>(null);
+  // Diffusion aux acheteurs (04/12) : l'audience calculée au clic, puis la fenêtre d'envoi.
+  const [diffusion, setDiffusion] = useState<{ brands: string[]; contacts: NetworkContact[]; unchecked: Map<string, string>; hints: Map<string, string>; paragraph: string; excluded: number } | null>(null);
+  const [diffusionBusy, setDiffusionBusy] = useState(false);
+  const [diffusionError, setDiffusionError] = useState<string | null>(null);
+  const openDiffusion = async (vehicles: OfferVehicle[]) => {
+    const brands = brandsOfVehicles(vehicles);
+    if (brands.length === 0) { setDiffusionError('Aucune marque lisible sur les véhicules retenus.'); return; }
+    setDiffusionBusy(true); setDiffusionError(null);
+    try {
+      const [{ contacts, error }, exchanges] = await Promise.all([loadNetwork({ withoutNotes: true }), listCarteExchanges()]);
+      if (error) { setDiffusionError(error); return; }
+      const sums = new Map<string, ExchangeSummary>();
+      for (const [id, rows] of exchanges) sums.set(id, exchangeSummary(rows));
+      const audience = audienceFor(contacts, brands, (c) => recipientOptions(c).length > 0, (id) => sums.get(id));
+      const kept = audience.filter((a) => !a.excluded);
+      const unchecked = new Map<string, string>();
+      const hints = new Map<string, string>();
+      for (const a of kept) {
+        hints.set(a.c.id, `cherche ${a.brands.join(', ')}`);
+        if (a.recent) unchecked.set(a.c.id, `écrite il y a moins de ${RECENT_CONTACT_DAYS} jours : décochée, à cocher si tu veux l'inclure`);
+      }
+      if (kept.length === 0) { setDiffusionError(`Aucune fiche de la Carte ne cherche ${brands.join(' / ')} avec une adresse : pose « Cherche » sur les fiches concernées.`); return; }
+      setDiffusion({ brands, contacts: kept.map((a) => a.c), unchecked, hints, paragraph: vehiclesParagraph(vehicles), excluded: audience.length - kept.length });
+    } finally { setDiffusionBusy(false); }
+  };
   /** Bonne affaire dont les photos sont en cours d'envoi (13/10). */
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   // GLISSER-DÉPOSER DES PHOTOS D'UNE BONNE AFFAIRE (26/11, Channing : « changer l'ordre des photos, glisser-déposer ») :
@@ -1796,6 +1830,7 @@ export function Offres() {
                   <Megaphone className="w-5 h-5 text-brand-ocean shrink-0 mt-0.5" />
                   <p className="flex-1 min-w-[280px]">L'Intra, ce sont les <strong>bonnes affaires de l'Accueil</strong> de tous les utilisateurs d'ADA, toutes organisations : les véhicules disponibles que l'équipe MC Export choisit de montrer, avec le prix MC Export {B} et le relevé du marché FRANÇAIS du lot (verdict France, recherches françaises cliquables ; les autres pays restent ici ; étude complète pour ceux qui ont l'onglet Offres). Publier photographie le véhicule tel qu'il est maintenant ; republier rafraîchit.</p>
                   {showcaseError && <span className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{showcaseError}</span>}
+                  {diffusionError && <span className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{diffusionError}</span>}
                 </div>
                 {incompleteDeals.length > 0 && (
                   <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900 space-y-1">
@@ -1814,6 +1849,7 @@ export function Offres() {
                     <h2 className="text-sm font-semibold text-slate-800">Véhicules de l'offre</h2>
                     <span className="text-xs text-slate-500">{unitsLabel(selected.length, selectedUnits)} retenus · {publishedHere.size} en bonne affaire</span>
                     <div className="ml-auto flex gap-2">
+                      <button onClick={() => void openDiffusion(selected)} disabled={selected.length === 0 || diffusionBusy} className="flex items-center gap-1.5 bg-white border border-brand-ocean text-brand-ocean hover:bg-blue-50 px-3 py-1.5 rounded-lg text-sm font-medium disabled:opacity-50" title="Un e-mail par acheteur de ces marques (fiches de la Carte qui les cherchent), avec la liste des véhicules retenus ; chaque envoi suit dans l'onglet Échanges de la Carte">{diffusionBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Users className="w-4 h-4" />} Diffuser aux acheteurs</button>
                       <button onClick={() => void publishVehicles(selected)} disabled={selected.length === 0} className="flex items-center gap-1.5 bg-brand-ocean hover:bg-brand-encre text-white px-3 py-1.5 rounded-lg text-sm font-medium disabled:opacity-50"><Megaphone className="w-4 h-4" /> {allPublished ? 'Republier tous les retenus' : 'Publier tous les retenus'}</button>
                       <button onClick={() => void unpublishVehicles([...publishedHere.values()].map((i) => i.id))} disabled={publishedHere.size === 0} className="flex items-center gap-1.5 bg-white border border-slate-300 hover:border-red-400 hover:text-red-700 text-slate-700 px-3 py-1.5 rounded-lg text-sm font-medium disabled:opacity-50"><X className="w-4 h-4" /> Tout retirer des bonnes affaires</button>
                     </div>
@@ -2051,6 +2087,10 @@ export function Offres() {
             );
           })()}
         </>
+      )}
+          {diffusion && (
+        <GroupMailModal contacts={diffusion.contacts} scope={`acheteurs ${diffusion.brands.join(' / ')} de la Carte${diffusion.excluded ? ` (${diffusion.excluded} écartée${diffusion.excluded > 1 ? 's' : ''} : ne plus écrire / adresse en erreur)` : ''}`}
+          title={`Diffuser l'offre aux acheteurs ${diffusion.brands.join(' / ')}`} theme="vente" extraParagraph={diffusion.paragraph} unchecked={diffusion.unchecked} hints={diffusion.hints} onClose={() => setDiffusion(null)} />
       )}
     </div>
   );

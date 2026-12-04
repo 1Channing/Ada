@@ -43,12 +43,18 @@ function defaultLang(kind: ContactKind, members: NetworkContact[]): MailLang {
  *  l'e-mail précédent de la fiche ; la fenêtre s'ouvre sur le modèle Relance, objet « Re: … », et le worker empile
  *  l'envoi sous le premier e-mail chez le destinataire (In-Reply-To, même fil Gmail). */
 export type ReplyTarget = { id: string; subject: string; /** relance (défaut) = modèle Relance ; reponse = réponse à un mail reçu. */ mode?: 'relance' | 'reponse'; /** L'adresse qui nous a écrit (réponse) : proposée en premier. */ to?: string | null; /** Le texte reçu (réponse) : Dana le lit pour répondre à ce qu'il dit. */ text?: string | null };
-export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, theme }: {
+export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, theme, extraParagraph, title, unchecked, hints }: {
   contacts: NetworkContact[]; scope: string; onClose: () => void; replyTo?: ReplyTarget | null;
   /** Relance groupée dans les fils (03/12) : l'e-mail précédent de chaque fiche, pour que chaque relance s'empile sous le sien. */
   replyFor?: (c: NetworkContact) => { id: string } | null;
   /** Thème d'ouverture (défaut : Achat ; Relance pour la relance groupée des « à relancer »). */
   theme?: MailTheme;
+  /** DIFFUSION D'UNE OFFRE (04/12) : le paragraphe « nos véhicules » glissé après la salutation ; le titre ; les fiches
+   *  proposées décochées (écrites depuis peu) avec la raison, et une note sous chaque fiche (ses marques). */
+  extraParagraph?: string | null;
+  title?: string | null;
+  unchecked?: Map<string, string>;
+  hints?: Map<string, string>;
 }) {
   const single = contacts.length === 1 ? contacts[0] : null;
   const { userId, email, displayName } = useAuth();
@@ -67,7 +73,7 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
     const opts = options.get(c.id) ?? [];
     return opts.find((o) => o.key === chosen[c.id]) ?? (replyTo?.to ? opts.find((o) => o.email.toLowerCase() === replyTo.to!.toLowerCase()) ?? null : null) ?? defaultRecipient(c);
   };
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(withMail.map((c) => c.id)));
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(withMail.filter((c) => !unchecked?.has(c.id)).map((c) => c.id)));
   // Un brouillon par catégorie présente, pré-rempli avec le modèle de la catégorie.
   const kinds = useMemo(() => (Object.keys(KIND_LABEL) as ContactKind[]).filter((k) => withMail.some((c) => c.kind === k)), [withMail]);
   const [drafts, setDrafts] = useState<Partial<Record<ContactKind, Draft>>>(() => {
@@ -81,6 +87,8 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
           ? { ...replyTemplate(lang), subject: replySubject(replyTo.subject), lang, theme: 'reponse' }
           : { ...groupTemplate('relance', k, lang), subject: replySubject(replyTo.subject), lang, theme: 'relance' })
         : { ...groupTemplate(theme ?? 'achat', k, lang), lang, theme: theme ?? 'achat' };
+      // Le paragraphe de l'offre : juste après la salutation (première ligne du modèle).
+      if (extraParagraph?.trim()) { const [hello, ...rest] = d[k]!.body.split('\n\n'); d[k] = { ...d[k]!, body: [hello, extraParagraph.trim(), ...rest].join('\n\n') }; }
     }
     return d;
   });
@@ -195,7 +203,7 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between px-5 py-4 border-b border-slate-200">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2"><Mail className="w-5 h-5 text-brand-ocean" /> {single ? (replyTo ? `${replyTo.mode === 'reponse' ? 'Réponse' : 'Relance'} à ${single.name}` : `E-mail à ${single.name}`) : 'Relance groupée'}</h2>
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2"><Mail className="w-5 h-5 text-brand-ocean" /> {title ?? (single ? (replyTo ? `${replyTo.mode === 'reponse' ? 'Réponse' : 'Relance'} à ${single.name}` : `E-mail à ${single.name}`) : 'Relance groupée')}</h2>
             {replyTo?.mode === 'reponse' && replyTo.text && (
               <details className="mt-1 text-xs text-slate-600"><summary className="cursor-pointer text-slate-500">Le mail auquel tu réponds{replyTo.to ? ` (${replyTo.to})` : ''}</summary><pre className="whitespace-pre-wrap font-sans mt-1 max-h-40 overflow-auto border border-slate-200 rounded-lg p-2 bg-slate-50">{replyTo.text}</pre></details>
             )}
@@ -233,6 +241,8 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
                       <input type="checkbox" checked={picked.has(c.id)} onChange={() => toggle(c.id)} className="mt-0.5" />
                       <span className="min-w-0 flex-1"><span className="block font-medium text-slate-800 truncate">{c.name}</span>
                         <span className="block text-slate-500 truncate">{COUNTRY_NAMES[c.country] ?? c.country}{(options.get(c.id)?.length ?? 0) <= 1 ? ` · ${recipientOf(c)?.label ?? ''}` : ''}</span>
+                        {hints?.get(c.id) && <span className="block text-[11px] text-slate-400 truncate">{hints.get(c.id)}</span>}
+                        {unchecked?.get(c.id) && <span className="block text-[11px] text-amber-700">{unchecked.get(c.id)}</span>}
                         {(options.get(c.id)?.length ?? 0) > 1 && (
                           <select value={recipientOf(c)?.key ?? ''} onClick={(e) => e.stopPropagation()} onChange={(e) => setChosen((m) => ({ ...m, [c.id]: e.target.value }))} className="mt-0.5 w-full text-[11px] rounded border border-slate-200 bg-white text-slate-700 px-1 py-0.5" title="À qui écrire sur cette fiche">
                             {(options.get(c.id) ?? []).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}

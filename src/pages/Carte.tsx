@@ -25,10 +25,11 @@ import { recipientOptions } from '../lib/network/recipients';
 import { mergeContacts, mergeNotes, patchFromRow, type ContactRow } from '../lib/network/liveContacts';
 import { listContactExchanges, listCarteExchanges, retryDossierEmail, type ContactExchange, type ExchangeLite } from '../services/dossierEmails';
 import { exchangeSummary, exchangeChip, contactIdOf, EXCHANGE_COLOR, EXCHANGE_HELP, EXCHANGE_LABEL, type ExchangeSummary } from '../lib/network/exchanges';
+import { wantedBrands, wantedIsDeduced, normBrand } from '../lib/network/wanted';
 import { listLatestStockRuns, listLatestStockRunsFor, listRunningStockRuns, subscribeDealerScans, isDealerScanning, activeDealerScans, queueDealerScans, queuedDealerScans, cancelQueuedDealerScans, type LatestStockRun } from '../services/dealerStock';
 import {
   loadNetwork, loadAllNotes, loadContactNotes, loadContactRows, loadContactModels, saveContact, deleteContact, moveContact, saveContactModels, subscribeNetwork, contactMatchesQuery,
-  KIND_LABEL, RELATION_LABEL, RELATION_SUGGESTIONS, RELATION_HELP, relationLevelOf, latestAgentThread, isAiContact, AI_SOURCE_LABEL,
+  KIND_LABEL, RELATION_LABEL, RELATION_SUGGESTIONS, RELATION_HELP, relationLevelOf, latestAgentThread, isAiContact, AI_SOURCE_LABEL, setWantedBrands,
   type NetworkContact, type NetworkChange, type ContactInput, type ContactKind, type NetworkContactPerson } from '../services/network';
 import { CITIES, COUNTRY_NAMES, COUNTRY_CENTROIDS, NETWORK_COUNTRIES, findCities, findCity } from '../data/cities';
 
@@ -541,6 +542,8 @@ export function Carte() {
     const out = new Set<string>();
     for (const b of nameBrands(c.name, CAR_BRANDS)) out.add(b.toUpperCase());
     for (const b of c.models.map((x) => x.brand.trim().toUpperCase()).filter(Boolean)) out.add(b);
+    // 04/12 : ce qu'elle CHERCHE compte aussi (filtre « Marque » = vend ou cherche).
+    for (const b of wantedBrands(c)) out.add(b);
     const res = [...out]; brandCache.current.set(c, res); return res;
   }, []);
   const searchNotes = query.trim() ? notesById : null; // sans recherche, les notes ne changent pas la liste filtrée
@@ -926,6 +929,50 @@ export function Carte() {
   );
 }
 
+/** « CHERCHE » (04/12, Channing : « le mettre en acheteur BMW, et demain quand on aura des offres BMW, cela enverra à tous
+ *  les acheteurs BMW ») : les marques que la fiche achète — déduites de ce qu'elle vend tant que l'équipe n'a rien posé
+ *  (« déduit »), corrigées ici d'un clic ; enregistrées aussitôt. La liste « acheteurs BMW » se calcule depuis les Offres. */
+function WantedEditor({ c, canEdit }: { c: NetworkContact; canEdit: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [local, setLocal] = useState<string[] | null | undefined>(undefined); // en attente du temps réel
+  useEffect(() => { setLocal(undefined); setEditing(false); }, [c.id, c.wanted_brands]);
+  const brands = local === undefined ? wantedBrands(c) : (local ?? wantedBrands({ ...c, wanted_brands: null }));
+  const deduced = local === undefined ? wantedIsDeduced(c) : local == null;
+  const save = async (next: string[] | null) => {
+    setLocal(next);
+    const e = await setWantedBrands(c.id, next);
+    setErr(e);
+  };
+  const add = () => { const b = normBrand(draft); if (!b) return; setDraft(''); if (!brands.includes(b)) void save([...brands, b]); };
+  return (
+    <div className="text-xs">
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <span className="text-slate-500">Cherche :</span>
+        {brands.length === 0 && <span className="text-slate-400">rien de connu</span>}
+        {brands.map((b) => (
+          <span key={b} className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800 px-2 py-0.5">{b}
+            {editing && <button onClick={() => void save(brands.filter((x) => x !== b))} className="text-sky-500 hover:text-red-600" title={`Retirer ${b}`}><X className="w-3 h-3" /></button>}
+          </span>
+        ))}
+        {deduced && brands.length > 0 && <span className="text-slate-400" title="Déduit de ce qu'elle vend (son nom, sa vitrine) : un concessionnaire BMW achète du BMW. Modifie pour poser la liste.">(déduit)</span>}
+        {canEdit && !editing && <button onClick={() => setEditing(true)} className="text-brand-ocean hover:underline">modifier</button>}
+        {canEdit && editing && (
+          <>
+            <input list="carte-brands" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} placeholder="Marque…" className="w-28 px-2 py-0.5 rounded border border-slate-300 text-xs" />
+            <datalist id="carte-brands">{CAR_BRANDS.map((b) => <option key={b} value={b} />)}</datalist>
+            <button onClick={add} className="text-brand-ocean hover:underline">ajouter</button>
+            {!deduced && <button onClick={() => void save(null)} className="text-slate-500 hover:underline" title="Revenir aux marques déduites de ce qu'elle vend">déduire</button>}
+            <button onClick={() => setEditing(false)} className="text-slate-500 hover:underline">ok</button>
+          </>
+        )}
+      </div>
+      {err && <p className="text-red-600 mt-0.5">{err}</p>}
+    </div>
+  );
+}
+
 /** ONGLET ÉCHANGES (03/12) : une ligne par fiche contactée depuis la Carte, le dernier e-mail en tête, du plus récent au
  *  plus ancien ; sous-filtres Tous / À relancer / Reçus / Contactés ; Relancer ou Répondre sans ouvrir la fiche ; un clic
  *  ouvre la fiche (et son fil complet) sur la carte. */
@@ -1226,6 +1273,7 @@ function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, on
               ))}
             </div>
           )}
+          <WantedEditor c={c} canEdit={canEdit} />
           <div className="flex items-center gap-3 flex-wrap">
             {c.website && <a href={c.website} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-brand-ocean hover:underline"><ExternalLink className="w-4 h-4 shrink-0" /> Vitrine du stock</a>}
             {c.website2 && <a href={c.website2} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-brand-ocean hover:underline" title="Seconde vitrine, lue avec la première"><ExternalLink className="w-4 h-4 shrink-0" /> Vitrine 2</a>}
