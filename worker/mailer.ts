@@ -44,7 +44,8 @@ interface QueuedMail {
   reply_to_id?: string | null;
 }
 // relances/ (26/11) : PDF joints aux relances groupées de la Carte.
-const ALLOWED_PREFIXES = ['transactions/', 'dossiers/', 'contacts/', 'relances/', 'achats/'];
+// factures/ (04/12) : les PDF des factures de vente, envoyés au client depuis le dossier.
+const ALLOWED_PREFIXES = ['transactions/', 'dossiers/', 'contacts/', 'relances/', 'achats/', 'factures/'];
 const STUCK_MS = 10 * 60 * 1000;
 /** Erreurs passagères de Google (jeton, 5xx, réseau) : on réessaie ; tout le reste échoue tout de suite. */
 const TRANSIENT = /internal_failure|internal error|backend error|temporarily|rate ?limit|Gmail 5\d\d|ECONNRESET|ETIMEDOUT|fetch failed|socket hang up/i;
