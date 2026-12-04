@@ -167,7 +167,11 @@ async function onReply(r: SentRow, classification: 'reponse' | 'stop', who: stri
   const name = fiche?.name ?? who;
   if (fiche && classification === 'reponse') {
     const level = higherLevel(relationLevelOf(fiche.relation), 'discussion');
-    if (level && level !== relationLevelOf(fiche.relation)) await db.from('network_contacts').update({ relation: level, updated_at: new Date().toISOString() }).eq('id', fiche.id);
+    if (level && level !== relationLevelOf(fiche.relation)) {
+      const { error } = await db.from('network_contacts').update({ relation: level, updated_at: new Date().toISOString() }).eq('id', fiche.id);
+      if (error) console.warn(`[CARTE] niveau « Discussion » non posé sur « ${fiche.name} » : ${error.message}`);
+      else console.warn(`[CARTE] « ${fiche.name} » passe au niveau Discussion (a répondu)`);
+    }
   }
   if (r.sent_by) {
     const title = classification === 'stop' ? `${name} ne souhaite plus être contacté` : `${name} a répondu`;
