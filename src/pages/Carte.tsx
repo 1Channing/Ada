@@ -101,6 +101,9 @@ export function Carte() {
   const [panelView, setPanelView] = useState<'contacts' | 'echanges'>('contacts');
   const [exchangeSub, setExchangeSub] = useState<'tous' | 'a_relancer' | 'recus' | 'contactes'>('tous');
   const [relanceAll, setRelanceAll] = useState(false);
+  // 04/12 (Channing : « via l'onglet Échanges, on clique sur une fiche, on retrouve les anciens mails envoyés ») :
+  // ouverte depuis l'onglet, la fiche s'ouvre sur son fil, dernier e-mail déplié.
+  const [fromExchanges, setFromExchanges] = useState(false);
   // ÉCHANGES DE LA CARTE (03/12, Channing : « un hub des mails envoyés via la carte, directement sur la carte ; toute
   // l'équipe voit tout ») : les e-mails rattachés à chaque fiche (les deux sens, 90 jours), d'où l'état de la fiche
   // (Contacté · J-n, À relancer, A répondu) et les puces de la liste. Relus à la fermeture de la fenêtre d'envoi et
@@ -658,7 +661,8 @@ export function Carte() {
   };
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 3500); return () => clearTimeout(t); }, [flash]);
 
-  const selectContact = (c: NetworkContact) => {
+  const selectContact = (c: NetworkContact, opts?: { exchanges?: boolean }) => {
+    setFromExchanges(!!opts?.exchanges);
     setSelectedId(c.id);
     setEditing(null);
     if (c.lat != null && c.lng != null) centerOn(c.lat, c.lng);
@@ -791,7 +795,7 @@ export function Carte() {
         {editing ? (
           <ContactForm value={editing} models={editModels} onChange={setEditing} onModels={setEditModels} onPlace={() => setPlacing('form')} onCancel={() => { setEditing(null); setPlacing(null); }} onSubmit={submit} busy={busy} />
         ) : selected ? (<>
-          <ContactDetail c={selected} canEdit={canEdit} busy={busy} onClose={() => setSelectedId(null)} onEdit={() => void startEdit(selected)} onMove={() => setPlacing(selected.id)} onDelete={() => remove(selected)} onFilterBrand={(b) => { setQuery(b); setSelectedId(null); }} onShowcase={() => setShowcaseFor({ id: selected.id, name: selected.name, url: selected.website, url2: selected.website2 ?? null, country: selected.country, frequency: selected.stock_frequency ?? null, unreadable: selected.showcase_unreadable ?? null })} run={lastRuns.get(selected.id)} scanning={scanningIds.has(selected.id)} onPromote={(p) => void promote(selected, p)} onMail={() => { setReplyTo(null); setMailFor(selected); }} onRelance={(r) => { setReplyTo(r); setMailFor(selected); }} exchange={exchangeOf.get(selected.id)} mailTick={mailTick} />
+          <ContactDetail c={selected} canEdit={canEdit} busy={busy} onClose={() => setSelectedId(null)} onEdit={() => void startEdit(selected)} onMove={() => setPlacing(selected.id)} onDelete={() => remove(selected)} onFilterBrand={(b) => { setQuery(b); setSelectedId(null); }} onShowcase={() => setShowcaseFor({ id: selected.id, name: selected.name, url: selected.website, url2: selected.website2 ?? null, country: selected.country, frequency: selected.stock_frequency ?? null, unreadable: selected.showcase_unreadable ?? null })} run={lastRuns.get(selected.id)} scanning={scanningIds.has(selected.id)} onPromote={(p) => void promote(selected, p)} onMail={() => { setReplyTo(null); setMailFor(selected); }} onRelance={(r) => { setReplyTo(r); setMailFor(selected); }} exchange={exchangeOf.get(selected.id)} mailTick={mailTick} focusExchanges={fromExchanges} />
           {showcaseFor && <ShowcaseModal contactId={showcaseFor.id} name={showcaseFor.name} url={showcaseFor.url} url2={showcaseFor.url2 ?? null} country={showcaseFor.country} frequency={showcaseFor.frequency} unreadable={showcaseFor.unreadable} onClose={() => { refetch([showcaseFor.id]); setShowcaseFor(null); }} />}
         </>) : (
           <>
@@ -893,7 +897,7 @@ export function Carte() {
             </div>
             {panelView === 'echanges' ? (
               <div className="flex-1 overflow-y-auto px-4 pt-3">
-                <ExchangesPanel threads={shownThreads} counts={threadCounts} sub={exchangeSub} onSub={setExchangeSub} onOpen={selectContact}
+                <ExchangesPanel threads={shownThreads} counts={threadCounts} sub={exchangeSub} onSub={setExchangeSub} onOpen={(c) => selectContact(c, { exchanges: true })}
                   onRelance={(c, r) => { setReplyTo(r); setMailFor(c); }} onRelanceAll={() => setRelanceAll(true)} />
               </div>
             ) : (
@@ -1089,9 +1093,12 @@ function StockFigure({ c, run, chip, scanning }: { c: { stock_total: number | nu
  *  fils), les réponses lues par le worker, dans l'ordre ; l'état en tête, et « Relancer » sous le dernier e-mail sans
  *  réponse. Relu toutes les 10 s tant qu'un envoi est en file, à la fermeture de la fenêtre d'envoi, et au temps réel
  *  de la fiche. (Remplace la liste « E-mails envoyés depuis la Carte » du 27/11.) */
-function Exchanges({ contactId, refresh, summary, onRelance, canMail }: { contactId: string; refresh: number; summary?: ExchangeSummary; onRelance: (r: ReplyTarget) => void; canMail: boolean }) {
+function Exchanges({ contactId, refresh, summary, onRelance, canMail, autoOpen }: { contactId: string; refresh: number; summary?: ExchangeSummary; onRelance: (r: ReplyTarget) => void; canMail: boolean; autoOpen?: boolean }) {
   const [rows, setRows] = useState<ContactExchange[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  // Depuis l'onglet Échanges : le dernier e-mail s'ouvre tout seul (04/12).
+  const autoOpened = useRef<string | null>(null);
+  useEffect(() => { if (autoOpen && rows[0] && autoOpened.current !== contactId) { autoOpened.current = contactId; setOpen(rows[0].id); } }, [autoOpen, rows, contactId]);
   const rowsRef = useRef(rows); rowsRef.current = rows;
   useEffect(() => {
     let alive = true;
@@ -1101,16 +1108,16 @@ function Exchanges({ contactId, refresh, summary, onRelance, canMail }: { contac
     const off = subscribeNetwork((e) => { if (!e || e.new.id === contactId || e.old.id === contactId || e.new.contact_id === contactId) load(); });
     return () => { alive = false; clearInterval(t); off(); };
   }, [contactId, refresh]);
-  if (rows.length === 0) return null;
+  if (rows.length === 0) return autoOpen ? <p className="text-xs text-slate-400">Aucun e-mail échangé avec cette fiche.</p> : null;
   const chrono = [...rows].reverse();
   const lastOut = rows.find((r) => r.direction !== 'in' && r.status === 'sent') ?? null;
   const state = summary?.state ?? 'aucun';
   const canRelance = canMail && !!lastOut && state !== 'stop' && state !== 'rebond';
   const fdate = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return (
-    <div className="border-t border-slate-100 pt-2 space-y-1.5">
+    <div className={`${autoOpen ? 'border-b pb-3' : 'border-t pt-2'} border-slate-100 space-y-1.5`}>
       <div className="flex items-center gap-2 flex-wrap">
-        <p className="text-[11px] font-medium text-slate-500">Échanges par e-mail</p>
+        <p className="text-[11px] font-medium text-slate-500">Échanges par e-mail{rows.length > 1 ? ` · ${rows.length}` : ''}</p>
         {state !== 'aucun' && <span className="text-[11px]" style={{ color: EXCHANGE_COLOR[state] }} title={EXCHANGE_HELP[state]}>{EXCHANGE_LABEL[state]}{(state === 'contacte' || state === 'a_relancer') && summary ? ` · J-${summary.days}` : ''}</span>}
         {canRelance && (
           <button onClick={() => onRelance({ id: lastOut!.id, subject: lastOut!.subject })} className={`ml-auto flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border ${state === 'a_relancer' ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`} title={state === 'a_relancer' ? EXCHANGE_HELP.a_relancer : 'Un nouvel e-mail dans le même fil, sous le précédent'}>
@@ -1148,8 +1155,10 @@ function Exchanges({ contactId, refresh, summary, onRelance, canMail }: { contac
   );
 }
 
-function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, onFilterBrand, onShowcase, run, scanning, onPromote, onMail, onRelance, exchange, mailTick }: {
+function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, onFilterBrand, onShowcase, run, scanning, onPromote, onMail, onRelance, exchange, mailTick, focusExchanges }: {
   run?: LatestStockRun; scanning?: boolean; onPromote: (p: NetworkContactPerson) => void; onMail: () => void; onRelance: (r: ReplyTarget) => void; exchange?: ExchangeSummary; mailTick: number;
+  /** Ouverte depuis l'onglet Échanges : le fil en tête de la fiche, dernier e-mail déplié. */
+  focusExchanges?: boolean;
   c: NetworkContact; canEdit: boolean; busy: boolean; onClose: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void; onFilterBrand: (b: string) => void; onShowcase: () => void;
 }) {
   const rows: Array<[string, string]> = [
@@ -1181,6 +1190,7 @@ function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, on
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
+        {focusExchanges && <Exchanges contactId={c.id} refresh={mailTick} summary={exchange} onRelance={onRelance} canMail={canEdit && recipientOptions(c).length > 0} autoOpen />}
         <div className="space-y-1.5">
           {c.contact_name && <p className="text-slate-800 font-medium">{c.contact_name}</p>}
           {c.phone && <a href={`tel:${c.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-brand-ocean hover:underline"><Phone className="w-4 h-4" /> {c.phone}</a>}
@@ -1239,7 +1249,7 @@ function ContactDetail({ c, canEdit, busy, onClose, onEdit, onMove, onDelete, on
             </div>
           </div>
         )}
-        <Exchanges contactId={c.id} refresh={mailTick} summary={exchange} onRelance={onRelance} canMail={canEdit && recipientOptions(c).length > 0} />
+        {!focusExchanges && <Exchanges contactId={c.id} refresh={mailTick} summary={exchange} onRelance={onRelance} canMail={canEdit && recipientOptions(c).length > 0} />}
         <p className="text-[10px] text-slate-400">Mis à jour le {new Date(c.updated_at).toLocaleDateString('fr-FR')}</p>
       </div>
       {canEdit && (
