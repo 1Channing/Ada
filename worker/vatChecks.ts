@@ -22,7 +22,12 @@ async function tick(): Promise<void> {
     const { data, error } = await db.from('vat_checks').select('vat_number').is('checked_at', null).order('requested_at').limit(5);
     if (error) { if (!/does not exist|schema cache/i.test(error.message)) console.warn(`[VIES] file illisible : ${error.message}`); return; }
     for (const row of (data ?? []) as Array<{ vat_number: string }>) {
-      const r = await checkVies(row.vat_number);
+      // VIES refuse souvent du premier coup (MS_MAX_CONCURRENT_REQ, MS_UNAVAILABLE…) : jusqu'à quatre essais espacés.
+      let r = await checkVies(row.vat_number);
+      for (let i = 0; i < 3 && r.error && /MS_MAX_CONCURRENT_REQ|MS_UNAVAILABLE|SERVICE_UNAVAILABLE|TIMEOUT|GLOBAL_MAX_CONCURRENT_REQ|VIES 5\d\d/i.test(r.error); i++) {
+        await new Promise((res) => setTimeout(res, 3000 * (i + 1)));
+        r = await checkVies(row.vat_number);
+      }
       await db.from('vat_checks').update({ checked_at: new Date().toISOString(), valid: r.valid, name: r.name, address: r.address, error: r.error }).eq('vat_number', row.vat_number);
       console.warn(`[VIES] ${row.vat_number} : ${r.error ? `erreur ${r.error}` : r.valid ? `valide (${r.name ?? '?'})` : 'INVALIDE'}`);
     }

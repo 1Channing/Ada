@@ -20,6 +20,8 @@ export interface OpenSpaceItem {
   pushed_by_name: string;
   pushed_at: string;
   message: string;
+  /** Lead déposé directement dans l'Open space (04/12) : à personne tant que personne ne l'a pris. */
+  direct: boolean;
   nego: Negotiation | null;
 }
 
@@ -49,7 +51,7 @@ export async function listOpenSpace(): Promise<OpenSpaceItem[]> {
     return {
       id: String(r.id), negotiation_id: String(r.negotiation_id), pushed_by: String(r.pushed_by),
       pushed_by_name: names.get(String(r.pushed_by)) ?? 'collègue',
-      pushed_at: String(r.pushed_at), message: String(r.message ?? ''),
+      pushed_at: String(r.pushed_at), message: String(r.message ?? ''), direct: r.direct === true,
       nego: n ? ({ ...n, photos: Array.isArray(n.photos) ? n.photos : [] } as Negotiation) : null,
     };
   });
@@ -87,6 +89,28 @@ export async function pushToOpenSpace(negotiationId: string, message = ''): Prom
   if (/duplicate|unique/i.test(error.message)) return null; // déjà partagée
   if (/does not exist|relation/i.test(error.message)) return "L'Open space n'est pas encore installé (SQL du 05/09 à coller).";
   return error.message;
+}
+
+/** LEAD DIRECT (04/12, Achille : « ajouter des leads dans l'Open space sans passer par la case négociation ») : la
+ *  négociation est créée au nom de celui qui dépose mais ne compte dans aucun score tant qu'elle est dans l'Open space ;
+ *  « Prendre » la donne à qui la prend. */
+export async function addDirectToOpenSpace(input: { url: string; title: string; price: number | null; message: string }): Promise<string | null> {
+  const userId = useAuth.getState().userId;
+  if (!userId) return 'Session absente';
+  const { createNegotiation } = await import('./workflow');
+  const { id, error } = await createNegotiation(input.title.trim() || input.url, input.url.trim(), input.price, []);
+  if (error || !id) return error ?? 'négociation non créée';
+  const { error: e2 } = await sb.from('open_space_items').insert({ negotiation_id: id, pushed_by: userId, message: input.message, direct: true });
+  if (e2) {
+    await sb.from('negotiations').delete().eq('id', id);
+    return /direct/.test(e2.message) ? 'Leads directs : colle le SQL du 04/12 (open_space_leads).' : e2.message;
+  }
+  return null;
+}
+export async function takeOpenSpaceItem(itemId: string): Promise<{ negotiationId: string | null; error: string | null }> {
+  const { data, error } = await sb.rpc('take_open_space_item', { p_item: itemId });
+  if (error) return { negotiationId: null, error: /does not exist|schema cache/i.test(error.message) ? 'Leads directs : colle le SQL du 04/12 (open_space_leads).' : error.message };
+  return { negotiationId: (data as string) ?? null, error: null };
 }
 
 export async function removeFromOpenSpace(itemId: string): Promise<string | null> {

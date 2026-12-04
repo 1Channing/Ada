@@ -18,7 +18,7 @@ import {
   deleteNegotiationFolder, moveNegotiationToFolder,
 } from '../services/workflow';
 import {
-  OpenSpaceItem, OpenSpaceNote, listOpenSpace, listOpenSpaceNotes, openSpaceNegotiationIds, pushToOpenSpace, removeFromOpenSpace,
+  OpenSpaceItem, OpenSpaceNote, listOpenSpace, listOpenSpaceNotes, openSpaceNegotiationIds, pushToOpenSpace, removeFromOpenSpace, addDirectToOpenSpace, takeOpenSpaceItem,
   addOpenSpaceNote, deleteOpenSpaceNote,
 } from '../services/openSpace';
 import { useOpenSpaceUnseen, clearOpenSpaceUnseen, refreshOpenSpaceUnseen } from '../hooks/useOpenSpaceUnseen';
@@ -1038,12 +1038,26 @@ function OpenSpacePanel({ onBack }: { onBack: () => void }) {
   const [notes, setNotes] = useState<OpenSpaceNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // LEAD DIRECT (04/12, Achille : « ajouter des leads dans l'Open space sans passer par la case négociation ») : le
+  // petit formulaire du haut ; le lead ne compte pour personne tant qu'un collègue ne l'a pas pris.
+  const [adding, setAdding] = useState(false);
+  const [lead, setLead] = useState({ url: '', title: '', price: '', message: '' });
+  const [addBusy, setAddBusy] = useState(false);
   const reload = () => {
     Promise.all([listOpenSpace(), listOpenSpaceNotes()])
       .then(([i, n]) => { setItems(i); setNotes(n); })
       .finally(() => setLoading(false));
   };
   useEffect(reload, []);
+  const submitLead = async () => {
+    const u = lead.url.trim();
+    if (!/^https?:\/\//.test(u)) { setError('Colle l\'URL complète de l\'annonce (https://…).'); return; }
+    setAddBusy(true);
+    const err = await addDirectToOpenSpace({ url: u, title: lead.title.trim(), price: lead.price ? Number(lead.price) : null, message: lead.message.trim() });
+    setAddBusy(false);
+    if (err) { setError(err); return; }
+    setError(null); setLead({ url: '', title: '', price: '', message: '' }); setAdding(false); reload();
+  };
   // Les nouveautés des collègues arrivent d'elles-mêmes tant qu'on est ici.
   useEffect(() => {
     const t = window.setInterval(reload, 60_000);
@@ -1060,9 +1074,28 @@ function OpenSpacePanel({ onBack }: { onBack: () => void }) {
             <p className="text-sm text-slate-600 mt-1">Les négociations que l'équipe a choisi de partager — regarde, commente, coordonne. Une annonce partagée ne vit qu'ici : la retirer la rend à la liste de son propriétaire.</p>
           </div>
         </div>
-        <span className="text-xs text-slate-500">{items.length} annonce{items.length > 1 ? 's' : ''} partagée{items.length > 1 ? 's' : ''}</span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-slate-500">{items.length} annonce{items.length > 1 ? 's' : ''} partagée{items.length > 1 ? 's' : ''}</span>
+          <button onClick={() => setAdding((a) => !a)} title="Déposer une annonce pour l'équipe, sans passer par tes négociations : elle ne compte dans aucun score tant que personne ne l'a prise" className="flex items-center gap-2 bg-brand-ocean hover:bg-brand-encre text-white px-3 py-2 rounded-lg text-sm font-medium"><Plus className="w-4 h-4" /> Ajouter un lead</button>
+        </div>
       </div>
       {error && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
+      {adding && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-2">
+          <p className="text-sm text-slate-700 font-medium">Un lead pour l'équipe</p>
+          <p className="text-xs text-slate-500">L'annonce arrive directement ici, à personne : elle n'entre dans aucune liste ni aucun score. Celui qui clique « Prendre » la récupère dans ses négociations.</p>
+          <div className="grid md:grid-cols-[1fr_1fr_120px] gap-2">
+            <input autoFocus value={lead.url} onChange={(e) => setLead({ ...lead, url: e.target.value })} placeholder="URL de l'annonce (https://…)" className="px-3 py-2 rounded-lg border border-slate-300 text-sm md:col-span-3" />
+            <input value={lead.title} onChange={(e) => setLead({ ...lead, title: e.target.value })} placeholder="Titre (facultatif : marque, modèle…)" className="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            <input value={lead.message} onChange={(e) => setLead({ ...lead, message: e.target.value })} placeholder="Un mot pour l'équipe (facultatif)" className="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            <input type="number" value={lead.price} onChange={(e) => setLead({ ...lead, price: e.target.value })} placeholder="Prix affiché" className="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => void submitLead()} disabled={addBusy} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-brand-ocean text-white hover:bg-brand-encre disabled:opacity-50">{addBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Users className="w-4 h-4" />} Déposer dans l'Open space</button>
+            <button onClick={() => setAdding(false)} className="text-sm px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">Annuler</button>
+          </div>
+        </div>
+      )}
       {loading ? <p className="text-sm text-slate-400 py-8 text-center">Chargement…</p>
         : items.length === 0 ? (
           <div className="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center text-slate-500 text-sm">
@@ -1124,15 +1157,22 @@ function OpenSpaceCard({ item, notes, onChanged, onError }: { item: OpenSpaceIte
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             {n && <>Prix affiché {fmtEur(n.asking_price)}{n.negotiated_price != null && <> · négocié <span className="text-emerald-700 font-medium">{fmtEur(n.negotiated_price)}</span></>}{n.photos.length > 0 && <> · {n.photos.length} photo{n.photos.length > 1 ? 's' : ''}</>} · </>}
-            partagée par <span className="font-medium text-slate-700">{mine ? 'toi' : item.pushed_by_name}</span> le {fmtWhen(item.pushed_at)}
+            {item.direct ? <>déposée en lead par <span className="font-medium text-slate-700">{mine ? 'toi' : item.pushed_by_name}</span> le {fmtWhen(item.pushed_at)} · <span className="text-amber-700 font-medium">à prendre — ne compte pour personne</span></> : <>partagée par <span className="font-medium text-slate-700">{mine ? 'toi' : item.pushed_by_name}</span> le {fmtWhen(item.pushed_at)}</>}
           </p>
           {item.message && <p className="text-sm text-slate-700 mt-1.5 whitespace-pre-wrap">« {item.message} »</p>}
           {readNote(n?.notes).text && <p className="text-xs text-slate-500 mt-1 whitespace-pre-wrap"><span className="font-medium">Notes de {mine ? 'ta' : 'sa'} négociation{readNote(n?.notes).at ? ` (${agoLabel(readNote(n?.notes).at!)})` : ''} :</span> {readNote(n?.notes).text}</p>}
         </div>
+        {/* LEAD DIRECT (04/12) : « Prendre » — la négociation devient la mienne, le lead quitte l'Open space. */}
+        {item.direct && (
+          <button
+            onClick={async () => { if (confirm('Prendre ce lead ? Il entre dans tes négociations (et dans ton score) et quitte l\'Open space.')) { const r = await takeOpenSpaceItem(item.id); if (r.error) onError(r.error); else onChanged(); } }}
+            className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shrink-0 self-start"
+          ><ArrowRight className="w-3.5 h-3.5" /> Prendre</button>
+        )}
         {/* Tout membre de l'organisation peut retirer une annonce (12/10 soir, Channing : « peu importe qui l'y a mise ») — la base l'applique. */}
         <button
-          onClick={async () => { if (confirm(`Retirer cette annonce de l'Open space ? Elle revient dans ${mine ? 'ta liste de négociations' : `la liste de ${item.pushed_by_name}`}.`)) { const err = await removeFromOpenSpace(item.id); if (err) onError(err); else onChanged(); } }}
-          title={mine ? "Retirer de l'Open space : l'annonce revient dans ta liste" : `Retirer de l'Open space : l'annonce revient dans la liste de ${item.pushed_by_name}`}
+          onClick={async () => { if (confirm(item.direct ? 'Retirer ce lead ? Il revient dans la liste de celui qui l\'a déposé (pour le supprimer, depuis sa liste).' : `Retirer cette annonce de l'Open space ? Elle revient dans ${mine ? 'ta liste de négociations' : `la liste de ${item.pushed_by_name}`}.`)) { const err = await removeFromOpenSpace(item.id); if (err) onError(err); else onChanged(); } }}
+          title={item.direct ? 'Retirer le lead de l\'Open space' : mine ? "Retirer de l'Open space : l'annonce revient dans ta liste" : `Retirer de l'Open space : l'annonce revient dans la liste de ${item.pushed_by_name}`}
           className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0 self-start"
         >
           <Trash2 className="w-4 h-4" />
