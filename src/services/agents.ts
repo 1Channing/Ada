@@ -1065,7 +1065,7 @@ export async function queueRewrite(agent: AgentKey, messageId: string, note: str
   return error ? errMails(error.message) : null;
 }
 /** RELANCE GROUPÉE DE LA CARTE (27/11) : l'agente réécrit le mail type selon la note, ou le traduit — résultat dans la tâche. */
-export interface GroupMailTaskInput { objet: string; corps: string; langue: string; theme: string; categorie: string; signataire: string; n: number; exemple: { societe: string; prenom: string; pays: string } | null; mode: 'reecrire' | 'traduire' }
+export interface GroupMailTaskInput { objet: string; corps: string; langue: string; theme: string; categorie: string; signataire: string; n: number; exemple: { societe: string; prenom: string; pays: string } | null; mode: 'reecrire' | 'traduire'; /** 04/12 : le mail reçu auquel on répond (réponse, pas relance). */ recu?: { de: string; objet: string; texte: string } | null }
 export async function queueGroupMailRewrite(agent: AgentKey, input: GroupMailTaskInput, note: string, userId: string | null): Promise<{ id: string | null; error: string | null }> {
   if (input.mode === 'reecrire' && !note.trim()) return { id: null, error: 'Écris ce que Dana doit changer.' };
   const { data, error } = await sb.from('agent_tasks').insert({ agent, kind: 'premier_mail', params: { relance_groupee: input, note: note.trim() }, created_by: userId }).select('id').single();

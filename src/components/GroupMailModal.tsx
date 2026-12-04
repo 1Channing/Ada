@@ -42,7 +42,7 @@ function defaultLang(kind: ContactKind, members: NetworkContact[]): MailLang {
 /** RELANCE DANS LE FIL (03/12, Channing : « une fois ces 3 jours passés, une petite relance possible ») : `replyTo` =
  *  l'e-mail précédent de la fiche ; la fenêtre s'ouvre sur le modèle Relance, objet « Re: … », et le worker empile
  *  l'envoi sous le premier e-mail chez le destinataire (In-Reply-To, même fil Gmail). */
-export type ReplyTarget = { id: string; subject: string; /** relance (défaut) = modèle Relance ; reponse = réponse à un mail reçu. */ mode?: 'relance' | 'reponse'; /** L'adresse qui nous a écrit (réponse) : proposée en premier. */ to?: string | null };
+export type ReplyTarget = { id: string; subject: string; /** relance (défaut) = modèle Relance ; reponse = réponse à un mail reçu. */ mode?: 'relance' | 'reponse'; /** L'adresse qui nous a écrit (réponse) : proposée en premier. */ to?: string | null; /** Le texte reçu (réponse) : Dana le lit pour répondre à ce qu'il dit. */ text?: string | null };
 export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, theme }: {
   contacts: NetworkContact[]; scope: string; onClose: () => void; replyTo?: ReplyTarget | null;
   /** Relance groupée dans les fils (03/12) : l'e-mail précédent de chaque fiche, pour que chaque relance s'empile sous le sien. */
@@ -78,7 +78,7 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
       const lang = defaultLang(k, members);
       d[k] = replyTo
         ? (replyTo.mode === 'reponse'
-          ? { ...replyTemplate(lang), subject: replySubject(replyTo.subject), lang, theme: 'relance' }
+          ? { ...replyTemplate(lang), subject: replySubject(replyTo.subject), lang, theme: 'reponse' }
           : { ...groupTemplate('relance', k, lang), subject: replySubject(replyTo.subject), lang, theme: 'relance' })
         : { ...groupTemplate(theme ?? 'achat', k, lang), lang, theme: theme ?? 'achat' };
     }
@@ -142,6 +142,8 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
     const r = await queueGroupMailRewrite('dana', {
       objet: d.subject, corps: d.body, langue: d.lang, theme: MAIL_THEME_LABEL[d.theme], categorie: KIND_LABEL[k], signataire: displayName || email || 'Channing',
       n: recipients.filter((c) => c.kind === k).length, exemple: ex ? { societe: ex.name, prenom: firstName(ex), pays: COUNTRY_NAMES[ex.country] ?? ex.country } : null, mode,
+      // 04/12 : une réponse, pas une relance — Dana lit le mail reçu et répond à ce qu'il dit.
+      recu: replyTo?.mode === 'reponse' ? { de: replyTo.to ?? '', objet: replyTo.subject, texte: (replyTo.text ?? '').slice(0, 6000) } : null,
     }, aiNote, userId);
     if (r.error || !r.id) { setAiError(r.error ?? 'Demande impossible.'); return; }
     setAiTask({ id: r.id, kind: k, mode, since: Date.now() });
@@ -194,6 +196,9 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
         <div className="flex items-start justify-between px-5 py-4 border-b border-slate-200">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2"><Mail className="w-5 h-5 text-brand-ocean" /> {single ? (replyTo ? `${replyTo.mode === 'reponse' ? 'Réponse' : 'Relance'} à ${single.name}` : `E-mail à ${single.name}`) : 'Relance groupée'}</h2>
+            {replyTo?.mode === 'reponse' && replyTo.text && (
+              <details className="mt-1 text-xs text-slate-600"><summary className="cursor-pointer text-slate-500">Le mail auquel tu réponds{replyTo.to ? ` (${replyTo.to})` : ''}</summary><pre className="whitespace-pre-wrap font-sans mt-1 max-h-40 overflow-auto border border-slate-200 rounded-lg p-2 bg-slate-50">{replyTo.text}</pre></details>
+            )}
             <p className="text-xs text-slate-500 mt-0.5">{scope} · {withMail.length} contact{withMail.length > 1 ? 's' : ''} avec une adresse{contacts.length > withMail.length ? ` (${contacts.length - withMail.length} sans adresse, hors envoi)` : ''}. <span className="font-medium text-slate-700">Un e-mail séparé par destinataire : personne ne voit les autres</span> (ni en copie, ni en Cci — chaque message n'a qu'une adresse). Expéditeur : <span className="font-medium text-slate-700">{email ?? '—'}</span> (le compte connecté, vérifié par le serveur). Ta signature (image de Mon compte, et signature Gmail) est ajoutée sous chaque e-mail.</p>
           </div>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"><X className="w-5 h-5" /></button>
@@ -259,7 +264,7 @@ export function GroupMailModal({ contacts, scope, onClose, replyTo, replyFor, th
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5" title="Le thème remplace l'objet et le texte par son modèle (modifiable ensuite)">
-                  {MAIL_THEMES.map((t) => (
+                  {MAIL_THEMES.filter((t) => t !== 'reponse' || replyTo?.mode === 'reponse').map((t) => (
                     <button key={t} onClick={() => applyTemplate(tab, { theme: t })} title={MAIL_THEME_HINT[t]} className={`text-xs rounded-full px-2.5 py-1 border ${current.theme === t ? 'bg-brand-ocean text-white border-brand-ocean' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'}`}>{MAIL_THEME_LABEL[t]}</button>
                   ))}
                 </div>

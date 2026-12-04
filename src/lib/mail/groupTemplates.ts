@@ -20,17 +20,21 @@ export const MAIL_LANG_LABEL: Record<MailLang, string> = {
   fr: 'Français', en: 'Anglais', de: 'Allemand', nl: 'Néerlandais', da: 'Danois', sv: 'Suédois', it: 'Italien', es: 'Espagnol',
 };
 
-export type MailTheme = 'achat' | 'vente' | 'relance';
-export const MAIL_THEMES: MailTheme[] = ['achat', 'vente', 'relance'];
+// 04/12 (Channing : « là je fais une réponse à un mail donné, ce n'est pas une relance ») : le thème Réponse, proposé
+// seulement quand on répond à un mail reçu — Dana le reçoit comme tel, avec le mail auquel on répond.
+export type MailTheme = 'achat' | 'vente' | 'relance' | 'reponse';
+export const MAIL_THEMES: MailTheme[] = ['achat', 'vente', 'relance', 'reponse'];
 export const MAIL_THEME_LABEL: Record<MailTheme, string> = {
   achat: 'Achat — demander leur liste',
   vente: 'Vente — proposer nos véhicules',
   relance: 'Relance — rappel sans réponse',
+  reponse: 'Réponse — à son mail',
 };
 export const MAIL_THEME_HINT: Record<MailTheme, string> = {
   achat: 'Nous achetons : on demande la liste des véhicules qu\'ils vendent.',
   vente: 'Nous vendons : lien des bonnes affaires, nos énergies, et on demande leurs critères.',
   relance: 'Un rappel court après un message resté sans réponse.',
+  reponse: 'On répond à ce qu\'il a écrit : sa question, sa demande, son offre.',
 };
 
 export const BONNES_AFFAIRES_URL = 'https://mc-export.com/bonnes-affaires';
@@ -196,6 +200,7 @@ export const replyTemplate = (lang: MailLang): Tpl => ({ subject: '', body: [FRA
 
 /** Le modèle d'un thème, pour une catégorie et une langue. */
 export function groupTemplate(theme: MailTheme, kind: ContactKind, lang: MailLang): Tpl {
+  if (theme === 'reponse') return replyTemplate(lang);
   if (theme === 'vente') return VENTE[lang];
   if (theme === 'relance') return RELANCE[lang];
   return ACHAT[kind][lang];

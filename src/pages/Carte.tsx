@@ -973,7 +973,7 @@ function ExchangesPanel({ threads, counts, sub, onSub, onOpen, onRelance, onRela
               </button>
               {(canReply || canRelance) && (
                 <div className="flex gap-1.5 mt-1.5">
-                  {canReply && <button onClick={() => onRelance(t.c, { id: t.lastIn!.id, subject: t.lastIn!.subject, mode: 'reponse', to: t.lastIn!.from_email })} className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50"><Reply className="w-3 h-3" /> Répondre</button>}
+                  {canReply && <button onClick={() => onRelance(t.c, { id: t.lastIn!.id, subject: t.lastIn!.subject, mode: 'reponse', to: t.lastIn!.from_email, text: t.lastIn!.body })} className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50"><Reply className="w-3 h-3" /> Répondre</button>}
                   {canRelance && !canReply && <button onClick={() => onRelance(t.c, { id: t.lastOut!.id, subject: t.lastOut!.subject })} className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border ${t.sum.state === 'a_relancer' ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}><Reply className="w-3 h-3" /> Relancer</button>}
                 </div>
               )}
@@ -1146,7 +1146,7 @@ function Exchanges({ contactId, refresh, summary, onRelance, canMail, autoOpen }
           return (
             <li key={r.id} className={`rounded-lg border px-2 py-1.5 ${incoming ? (r.classification === 'reponse' || !r.classification ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-slate-50') : 'border-slate-200 bg-white'}`}>
               {incoming && (r.classification === 'reponse' || !r.classification) && canMail && mine && (
-                <button onClick={() => onRelance({ id: r.id, subject: r.subject, mode: 'reponse', to: r.from_email })} className="float-right ml-2 flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50" title="Répondre dans le même fil"><Reply className="w-3 h-3" /> Répondre</button>
+                <button onClick={() => onRelance({ id: r.id, subject: r.subject, mode: 'reponse', to: r.from_email, text: r.body })} className="float-right ml-2 flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50" title="Répondre dans le même fil"><Reply className="w-3 h-3" /> Répondre</button>
               )}
               <button onClick={() => setOpen(expanded ? null : r.id)} className="w-full text-left">
                 <div className="flex items-center gap-1.5">

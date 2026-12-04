@@ -34,6 +34,8 @@ export const langName = (code: string): string => LANG[code] ?? code;
 export interface GroupMailMaterial {
   /** Qui signe : la personne connectée (« Channing », « Antoine »). */
   signatory: string;
+  /** 04/12 : le mail reçu auquel on répond (réponse, pas relance) — de, objet, texte. */
+  received?: { de: string; objet: string; texte: string } | null;
   /** Langue du mail (code), et son thème / catégorie de destinataires pour le contexte. */
   lang: string;
   themeLabel: string;
@@ -66,8 +68,17 @@ Règles :
 export function groupMailPrompt(m: GroupMailMaterial): string {
   const l: string[] = [];
   if (m.mode === 'traduire') l.push(`Traduis en français ce mail type « ${m.kindLabel} » (${m.themeLabel}), écrit en ${langName(m.lang)}, sans le modifier : rends l'objet et le corps tels quels et leur traduction française.`);
+  else if (m.received) l.push(`Réécris cette RÉPONSE en ${langName(m.lang)}, selon la demande de ${m.signatory}. Ce n'est pas une relance ni un mail type : ${m.signatory} répond au mail reçu ci-dessous, d'un seul interlocuteur — réponds à ce qu'il écrit (sa question, sa demande, son offre), sans répéter notre présentation.`);
   else l.push(`Réécris ce mail type « ${m.kindLabel} » (${m.themeLabel}) en ${langName(m.lang)}, selon la demande de ${m.signatory}. Il partira à ${m.recipientsCount} destinataire${m.recipientsCount > 1 ? 's' : ''}, un e-mail chacun.`);
   if (m.example) l.push(`Exemple de destinataire : {societe} = ${m.example.societe}, {prenom} = ${m.example.prenom || '(inconnu)'}, {pays} = ${m.example.pays}.`);
+  if (m.received) {
+    l.push('');
+    l.push('<mail_recu>');
+    l.push(`De : ${m.received.de || '(adresse inconnue)'}`);
+    l.push(`Objet : ${m.received.objet}`);
+    l.push(m.received.texte.trim() || '(texte vide)');
+    l.push('</mail_recu>');
+  }
   l.push('');
   l.push('<mail_actuel>');
   l.push(`Objet : ${m.subject}`);

@@ -14,6 +14,8 @@ import type { AiAgent } from './qualify';
 export interface GroupMailParams {
   objet: string; corps: string; langue: string; theme?: string; categorie?: string; signataire?: string; n?: number;
   exemple?: { societe: string; prenom: string; pays: string } | null; mode?: 'reecrire' | 'traduire';
+  /** 04/12 : le mail reçu auquel on répond — une réponse, pas une relance. */
+  recu?: { de: string; objet: string; texte: string } | null;
 }
 export interface GroupMailResult { objet: string; corps: string; traduction_fr: string | null; alertes: string[]; mots: number; cout_usd: number; mode: 'reecrire' | 'traduire' }
 
@@ -24,7 +26,7 @@ export async function rewriteGroupMail(p: GroupMailParams, note: string, a: AiAg
   if (!p.corps?.trim()) throw new Error('mail vide');
   const m: GroupMailMaterial = {
     signatory, lang: p.langue || 'fr', themeLabel: p.theme ?? '', kindLabel: p.categorie ?? '', recipientsCount: Number(p.n) || 1,
-    example: p.exemple ?? null, subject: p.objet ?? '', body: p.corps, note, mode,
+    example: p.exemple ?? null, subject: p.objet ?? '', body: p.corps, note, mode, received: p.recu ?? null,
   };
   live(taskId, mode === 'traduire' ? `${a.display_name} traduit le mail groupé de ${signatory} (IA)` : `${a.display_name} réécrit le mail groupé de ${signatory} selon sa note (IA)`);
   let out: GroupMailOutput;
