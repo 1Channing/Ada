@@ -22,6 +22,10 @@ export const APP_TABS = [
   { key: 'wf:archives', label: 'Workflow · Archives', hint: 'Onglet Archives (annonces traitées, négociations archivées de son organisation)' },
   { key: 'wf:negociations', label: 'Workflow · Négociations', hint: 'Onglet Négociations, Open space compris' },
   { key: 'wf:ventes', label: 'Workflow · Ventes', hint: 'Onglet Ventes et historique des ventes' },
+  // 04/12 (Channing : « vérifier les onglets auxquels ils ont droit dans le Workflow… accès aux contacts sans passer
+  // par les ventes ») : Contacts et Facturation, chacun son droit.
+  { key: 'wf:contacts', label: 'Workflow · Contacts', hint: 'Onglet Contacts : clients, fournisseurs, prestataires — fiches et documents, sans passer par les Ventes' },
+  { key: 'wf:facturation', label: 'Workflow · Facturation', hint: 'Onglet Facturation : factures de vente, numérotation, PDF, envoi au client (la base lit ce même droit)' },
   { key: 'atelier', label: 'Atelier', hint: 'Campagnes, ingestion et générateur de liens' },
   { key: 'historique', label: 'Historique', hint: 'Historique des ingestions' },
   { key: 'market', label: 'Market Intelligence', hint: 'Études de marché multi-pays' },
@@ -48,7 +52,7 @@ export const APP_TABS = [
 export type AppTabKey = (typeof APP_TABS)[number]['key'];
 
 /** Les cinq droits du Workflow, dans l'ordre des onglets. */
-export const WORKFLOW_TAB_KEYS: AppTabKey[] = ['wf:etudes', 'wf:resultats', 'wf:archives', 'wf:negociations', 'wf:ventes'];
+export const WORKFLOW_TAB_KEYS: AppTabKey[] = ['wf:etudes', 'wf:resultats', 'wf:archives', 'wf:negociations', 'wf:ventes', 'wf:contacts', 'wf:facturation'];
 
 /** Clés historiques (avant le 07/09) → droits fins qu'elles accordaient. */
 const LEGACY_GRANTS: Record<string, AppTabKey[]> = {

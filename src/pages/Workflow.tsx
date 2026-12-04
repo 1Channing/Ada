@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarClock, BarChart3, Archive, Plus, ExternalLink, ArrowDownRight, X, MoreVertical, AlertTriangle, CheckCircle2, ChevronRight, MessageSquare, FileText, Play, Pause, Pencil, Landmark, RotateCcw, Trophy, Receipt } from 'lucide-react';
+import { CalendarClock, BarChart3, Archive, Plus, ExternalLink, ArrowDownRight, X, MoreVertical, AlertTriangle, CheckCircle2, ChevronRight, MessageSquare, FileText, Play, Pause, Pencil, Landmark, RotateCcw, Trophy, Receipt, Contact } from 'lucide-react';
 import { readNote, agoLabel } from '../lib/noteJournal';
 import { fmtPhone } from '../lib/phoneKey';
 import { NegotiationsTab } from './Ventes';
@@ -85,10 +85,10 @@ const FUELS = [
 const flagOf = (code: string) => COUNTRIES.find((c) => c.code === code)?.flag ?? code;
 const fmtEur = (n: number | null) => (n == null ? '—' : `${n.toLocaleString('fr-FR')} €`);
 
-type Tab = 'searches' | 'results' | 'archives' | 'negotiations' | 'sales' | 'facturation' | 'tresorerie' | 'score';
+type Tab = 'searches' | 'results' | 'archives' | 'negotiations' | 'sales' | 'contacts' | 'facturation' | 'tresorerie' | 'score';
 
 /** /ventes → Négociations, /admin → Ventes, /tresorerie → Trésorerie, /leads → Résultats (anciens chemins, mêmes onglets). */
-const tabFromPath = (p: string): Tab | null => (p === '/ventes' ? 'negotiations' : p === '/admin' ? 'sales' : p === '/facturation' ? 'facturation' : p === '/tresorerie' ? 'tresorerie' : p === '/leads' ? 'results' : null);
+const tabFromPath = (p: string): Tab | null => (p === '/ventes' ? 'negotiations' : p === '/admin' ? 'sales' : p === '/contacts' ? 'contacts' : p === '/facturation' ? 'facturation' : p === '/tresorerie' ? 'tresorerie' : p === '/leads' ? 'results' : null);
 
 export function Workflow() {
   const { allowedTabs, isAdmin } = useAuth();
@@ -102,8 +102,9 @@ export function Workflow() {
     ...(see('wf:resultats') ? [{ id: 'results' as Tab, label: 'Résultats', icon: BarChart3 }] : []),
     ...(see('wf:negociations') ? [{ id: 'negotiations' as Tab, label: 'Négociations', icon: MessageSquare }] : []),
     ...(see('wf:ventes') ? [{ id: 'sales' as Tab, label: 'Ventes', icon: FileText }] : []),
-    // FACTURATION (04/12) : à côté des Ventes, même droit.
-    ...(see('wf:ventes') ? [{ id: 'facturation' as Tab, label: 'Facturation', icon: Receipt }] : []),
+    // CONTACTS et FACTURATION (04/12) : à côté des Ventes, chacun son droit (Équipe).
+    ...(see('wf:contacts') ? [{ id: 'contacts' as Tab, label: 'Contacts', icon: Contact }] : []),
+    ...(see('wf:facturation') ? [{ id: 'facturation' as Tab, label: 'Facturation', icon: Receipt }] : []),
     // Trésorerie (02/10) : relevés de compte, frais, marge réelle — admin seulement.
     ...(isAdmin ? [{ id: 'tresorerie' as Tab, label: 'Trésorerie', icon: Landmark }] : []),
     // Score (30/10, Channing) : les agents d'une organisation de prospection voient vite les stats des autres.
@@ -162,7 +163,8 @@ export function Workflow() {
       {tab === 'score' && <ScoreTab />}
       {tab === 'negotiations' && see('wf:negociations') && <NegotiationsTab onPushed={() => { if (see('wf:ventes')) setTab('sales'); }} />}
       {tab === 'sales' && see('wf:ventes') && <Administrative />}
-      {tab === 'facturation' && see('wf:ventes') && <Invoicing />}
+      {tab === 'contacts' && see('wf:contacts') && <Administrative contactsOnly />}
+      {tab === 'facturation' && see('wf:facturation') && <Invoicing />}
       {tab === 'tresorerie' && isAdmin && <Treasury />}
     </div>
   );

@@ -238,7 +238,7 @@ const VAT_SQL_HINT = 'le n° de TVA n\'est pas enregistré : colle le SQL du 23/
 type Party = { form: ContactForm; selected: Contact | null };
 const emptyParty = (): Party => ({ form: { ...EMPTY_CONTACT_FORM }, selected: null });
 
-export function Administrative() {
+export function Administrative({ contactsOnly = false }: { contactsOnly?: boolean } = {}) {
   const [transactionType, setTransactionType] = useState<'purchase' | 'sale'>('purchase');
   const [vehicleForm, setVehicleForm] = useState<VehicleForm>({
     plate_number: '',
@@ -364,7 +364,7 @@ export function Administrative() {
   const [isDirty, setIsDirty] = useState(false);
   // MC Export's single reconciled contact + the contacts-management panel.
   const [mcExport, setMcExport] = useState<Contact | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(contactsOnly);
   const [deletingContactId, setDeletingContactId] = useState<string | null>(null);
   // Colonne signature_location (SQL du 26/09) absente : enregistrement sans
   // elle, avertissement dans la section « Date et lieu de la cession ».
@@ -2480,67 +2480,10 @@ export function Administrative() {
     </div>
   );
 
-  return (
-    <div className="max-w-6xl mx-auto">
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-3">
-          {mode === 'editor' && (
-            <button onClick={() => void backToList()} className="text-slate-600 hover:text-slate-900 text-sm flex items-center gap-1">
-              ← Ventes
-            </button>
-          )}
-          <h1 className="text-3xl font-bold">{mode === 'list' ? 'Ventes' : 'Fiche vente'}</h1>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setSettingsOpen((v) => !v)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors font-medium ${
-              settingsOpen ? 'bg-slate-300 text-white' : 'bg-slate-200 hover:bg-slate-300'
-            }`}
-          >
-            <UserPlus size={18} />
-            Contacts
-          </button>
-          {mode === 'list' ? (
-            <button
-              onClick={() => { setShowQuickCreate(true); setQuick({ supplierName: '', supplierContactId: '', clientName: '', clientContactId: '', reference: '', commercial: '' }); }}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors font-medium"
-            >
-              <Plus size={18} />
-              Nouvelle vente
-            </button>
-          ) : (
-            <>
-              <button
-                onClick={() => void saveNow()}
-                disabled={saving}
-                title={lastSavedTransactionId ? (isDirty ? 'Des modifications ne sont pas encore en base' : 'Fiche à jour en base') : 'Créer la fiche en base'}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors font-medium disabled:opacity-60 ${isDirty || !lastSavedTransactionId ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-slate-200 hover:bg-slate-300'}`}
-              >
-                <Save size={18} />
-                {saving ? 'Enregistrement…' : isDirty || !lastSavedTransactionId ? 'Enregistrer' : 'Enregistré'}
-              </button>
-              <button
-                onClick={handleClearForm}
-                className="flex items-center gap-2 px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors font-medium"
-              >
-                <Trash2 size={18} />
-                Vider
-              </button>
-            </>
-          )}
-          <button
-            onClick={() => { window.history.pushState({}, '', '/admin/history'); }}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors font-medium"
-          >
-            <History size={18} />
-            Historique
-          </button>
-        </div>
-      </div>
-
-      {settingsOpen && (
+  // ONGLET CONTACTS (04/12, Channing : « avoir accès aux contacts dans le Workflow sans forcément aller dans les
+  // ventes, pour modifier si besoin, avoir accès aux docs ») : la même section « Contacts enregistrés » (fiches,
+  // documents, doublons), seule, quand la page est ouverte en mode contactsOnly.
+  const contactsSection = (
         <section className="bg-white border border-slate-200 rounded-xl p-6 mb-8">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -2766,7 +2709,76 @@ export function Administrative() {
             })}
           </div>
         </section>
-      )}
+  );
+  if (contactsOnly) {
+    return (
+      <div className="max-w-6xl mx-auto">
+        <div className="mb-6"><h1 className="text-3xl font-bold">Contacts</h1><p className="text-sm text-slate-500 mt-1">Clients, fournisseurs et prestataires des ventes : fiches et documents. Les dossiers de vente restent dans l'onglet Ventes.</p></div>
+        {contactsSection}
+      </div>
+    );
+  }
+  return (
+    <div className="max-w-6xl mx-auto">
+      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center gap-3">
+          {mode === 'editor' && (
+            <button onClick={() => void backToList()} className="text-slate-600 hover:text-slate-900 text-sm flex items-center gap-1">
+              ← Ventes
+            </button>
+          )}
+          <h1 className="text-3xl font-bold">{mode === 'list' ? 'Ventes' : 'Fiche vente'}</h1>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setSettingsOpen((v) => !v)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors font-medium ${
+              settingsOpen ? 'bg-slate-300 text-white' : 'bg-slate-200 hover:bg-slate-300'
+            }`}
+          >
+            <UserPlus size={18} />
+            Contacts
+          </button>
+          {mode === 'list' ? (
+            <button
+              onClick={() => { setShowQuickCreate(true); setQuick({ supplierName: '', supplierContactId: '', clientName: '', clientContactId: '', reference: '', commercial: '' }); }}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors font-medium"
+            >
+              <Plus size={18} />
+              Nouvelle vente
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={() => void saveNow()}
+                disabled={saving}
+                title={lastSavedTransactionId ? (isDirty ? 'Des modifications ne sont pas encore en base' : 'Fiche à jour en base') : 'Créer la fiche en base'}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors font-medium disabled:opacity-60 ${isDirty || !lastSavedTransactionId ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-slate-200 hover:bg-slate-300'}`}
+              >
+                <Save size={18} />
+                {saving ? 'Enregistrement…' : isDirty || !lastSavedTransactionId ? 'Enregistrer' : 'Enregistré'}
+              </button>
+              <button
+                onClick={handleClearForm}
+                className="flex items-center gap-2 px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors font-medium"
+              >
+                <Trash2 size={18} />
+                Vider
+              </button>
+            </>
+          )}
+          <button
+            onClick={() => { window.history.pushState({}, '', '/admin/history'); }}
+            className="flex items-center gap-2 px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors font-medium"
+          >
+            <History size={18} />
+            Historique
+          </button>
+        </div>
+      </div>
+
+      {settingsOpen && contactsSection}
 
       {saveMessage && (
         <div className={`mb-6 px-4 py-3 rounded-lg ${
