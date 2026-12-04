@@ -55,6 +55,9 @@ export const sameDomain = (a: string, b: string): boolean => !!a && !!b && (a ==
 const NOT_DISTINCTIVE = new Set([
   'sa', 'sas', 'sasu', 'sarl', 'eurl', 'snc', 'sci', 'gmbh', 'bv', 'nv', 'vof', 'bvba', 'sprl', 'srl', 'spa', 'sl', 'slu', 'ag', 'kg', 'ltd', 'llc', 'aps', 'ab', 'oy', 'as', 'co', 'cie', 'ets', 'etablissements',
   'auto', 'autos', 'automobile', 'automobiles', 'automotive', 'automobili', 'autohaus', 'autobedrijf', 'garage', 'garages', 'groupe', 'group', 'gruppe', 'grupo', 'gruppo', 'holding', 'centre', 'center', 'centrum',
+  // 04/12 : « ADG Groep » recevait les contacts de « Mengelers Groep », « Bochane Groep » et « Broekhuis Groep » (le mot
+  // « groep » passait pour distinctif) ; de même « X Bil » / « Y Bil » en Suède, « Autogroep », « Autobedrijven ».
+  'groep', 'autogroep', 'autobedrijven', 'gruppen', 'autogruppen', 'bilgruppen', 'grupa', 'skupina', 'csoport', 'bil', 'biler', 'bilar',
   'car', 'cars', 'motor', 'motors', 'occasion', 'occasions', 'pro', 'pros', 'concession', 'concessions', 'concessionnaire', 'agence', 'agent', 'service', 'services', 'distribution', 'diffusion', 'vente', 'ventes',
   'location', 'leasing', 'lease', 'rent', 'rental', 'fleet', 'flotte', 'trading', 'trade', 'handel', 'international', 'europe', 'european', 'france', 'french', 'nederland', 'deutschland', 'belgique', 'belgium', 'italia', 'espana', 'danmark',
   'the', 'and', 'des', 'les', 'van', 'der', 'den', 'het', 'und', 'von', 'del', 'los', 'las', 'sud', 'nord', 'est', 'ouest', 'west', 'east', 'north', 'south', 'neuf', 'neuve', 'plus', 'premium', 'select', 'selection',

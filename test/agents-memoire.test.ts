@@ -46,6 +46,9 @@ ok(distinctiveTokens('Centre VO@PRO (Groupe DMD – Mustière Automobiles)').joi
 ok(distinctiveTokens('Toyota Nantes', 'Nantes').length === 0 && distinctiveTokens('Garage Martin SARL').join() === 'martin', 'ni une marque, ni la ville, ni la forme juridique');
 ok(editDistance('mustiere', 'mustiete') === 1 && similarNames(['mustiere'], ['mustiete']) && !similarNames(['martin'], ['martel']) && similarNames(['dmd'], ['dmd']),
   'nom proche : la faute de frappe de la carte (une lettre) ; un mot court doit être exact');
+ok(!similarNames(distinctiveTokens('ADG Groep'), distinctiveTokens('Mengelers Groep')) && !similarNames(distinctiveTokens('Kooijman Autogroep'), distinctiveTokens('Oostendorp Autogroep'))
+  && !similarNames(distinctiveTokens('Inlags Bil'), distinctiveTokens('Runes Bil')) && similarNames(distinctiveTokens('ADG Groep'), distinctiveTokens('ADG Groep Assen')),
+  '04/12 : « Groep », « Autogroep », « Bil » ne rapprochent pas deux entreprises (ADG Groep recevait les contacts de Mengelers, Bochane et Broekhuis)');
 ok(hostOf('https://www.groupe-dmd.fr/resultats-voiture-occasion') === 'groupe-dmd.fr' && hostOf('pas un site') === '', 'le site sans www');
 const records: TeamRecord[] = [
   { source: 'carte', ref: 'c-dmd', company: 'MUSTIÈTE AUTOMOBILES', country: 'FR', person: 'FLORENT JABOUILLE', role: null, email: 'fjabouille@groupe-dmd.fr', phone: '+33789298712', website: 'https://www.groupe-dmd.fr/resultats-voiture-occasion', relation: 'vendeur sur la carte' },
