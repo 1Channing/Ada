@@ -24,8 +24,12 @@ const nf = buildEn16931({ ...base, regime: 'normale', client: fr, totals: { ht: 
 ok(nf.buyer.electronic_address.scheme === '0225' && nf.buyer.electronic_address.value === '123456789' && nf.buyer.legal_registration_identifier.value === '123456789', 'acheteur français : SIREN en adresse électronique');
 ok(nf.vat_break_down[0].vat_category_code === 'S' && nf.vat_break_down[0].vat_category_rate === '20.00' && nf.vat_break_down[0].vat_category_tax_amount === '6080.00' && nf.totals.total_with_vat === '36480.00', 'TVA normale : S 20 %, 6 080 de TVA');
 ok(vatCategory('export', 20).code === 'G' && vatCategory('export', 20).reasonCode === 'VATEX-EU-G' && vatCategory('marge', 20).code === 'E' && /297 A/.test(vatCategory('marge', 20).reason ?? ''), 'export G / marge E');
-const b2c = buildEn16931({ ...base, regime: 'marge', client: { ...fr, siren: null, vat_number: null, name: 'M. Martin' }, totals: { ht: 30400, vat: 0, ttc: 30400 }, b2c: true }) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-ok(b2c.notes[0].subject_code === 'BAR' && b2c.notes[0].note === 'B2C' && !b2c.buyer.electronic_address, 'particulier : note BAR=B2C, sans adresse électronique');
+const b2c = buildEn16931({ ...base, regime: 'marge', client: { ...fr, siren: null, vat_number: null, name: 'M. Martin', email: 'martin@example.org' }, totals: { ht: 30400, vat: 0, ttc: 30400 }, b2c: true }) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+ok(b2c.notes[0].subject_code === 'BAR' && b2c.notes[0].note === 'B2C' && b2c.buyer.electronic_address.scheme === 'EM' && b2c.buyer.electronic_address.value === 'martin@example.org', 'particulier : note BAR=B2C, e-mail en adresse électronique (EM)');
+let threw = '';
+try { buildEn16931({ ...base, regime: 'marge', client: { ...fr, siren: null, vat_number: null, email: null }, totals: { ht: 30400, vat: 0, ttc: 30400 }, b2c: true }); } catch (e) { threw = e instanceof Error ? e.message : String(e); }
+ok(/e-mail/.test(threw), 'particulier sans e-mail : refus explicite (BT-49 obligatoire)', threw);
+ok(ic.notes.filter((n: { subject_code?: string }) => n.subject_code === 'TXD').length === 1 && ic.process_control.business_process_type === 'B1', 'une seule note TXD, cadre B1');
 ok(einvoiceLabel('fr:212') === 'Encaissée' && einvoiceLabel(null) === 'non transmise' && einvoiceLabel('x:1') === 'x:1', 'libellés des statuts');
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

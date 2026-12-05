@@ -50,9 +50,12 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
   const buyerCc = countryCode(c.country) ?? (splitVat(c.vat_number ?? '')?.country === 'EL' ? 'GR' : splitVat(c.vat_number ?? '')?.country) ?? 'FR';
   const buyerSiren = (c.siren ?? '').replace(/\D/g, '');
   const buyerVat = c.vat_number ? normVat(c.vat_number) : null;
-  // Adresse électronique de l'acheteur : SIREN en France ; n° de TVA ailleurs quand le pays a un schéma.
+  // Adresse électronique de l'acheteur (BT-49, obligatoire en France, règle BR-FR-12) : SIREN en France (0225) ; n° de TVA
+  // ailleurs quand le pays a un schéma ISO 6523 ; sinon l'e-mail (schéma EM : particulier, client hors UE sans n° de TVA).
   const buyerElectronic = buyerCc === 'FR' && buyerSiren.length >= 9 ? { scheme: '0225', value: buyerSiren.slice(0, 9) }
-    : buyerVat && VAT_SCHEME[splitVat(buyerVat)?.country ?? ''] ? { scheme: VAT_SCHEME[splitVat(buyerVat)!.country], value: buyerVat } : null;
+    : buyerVat && VAT_SCHEME[splitVat(buyerVat)?.country ?? ''] ? { scheme: VAT_SCHEME[splitVat(buyerVat)!.country], value: buyerVat }
+    : c.email?.includes('@') ? { scheme: 'EM', value: c.email.trim() } : null;
+  if (!buyerElectronic) throw new Error(`Facturation électronique : ${inv.b2c ? 'client particulier' : 'client sans SIREN ni n° de TVA reconnu'} — renseigne son e-mail sur la facture (adresse électronique BT-49 obligatoire).`);
   const lines = inv.lines.filter((l) => Number(l.qty) > 0 && Number(l.unit_ht) >= 0).map((l, idx) => {
     const net = (Number(l.qty) || 0) * (Number(l.unit_ht) || 0);
     const rate = inv.regime === 'normale' ? (l.vat_rate ?? inv.vat_rate) : 0;
@@ -67,7 +70,9 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
   });
   const notes: Array<{ note: string; subject_code?: string }> = [];
   if (inv.b2c) notes.push({ note: 'B2C', subject_code: 'BAR' });
-  for (const m of regimeMentions(inv.regime, i.vat_number, c.vat_number)) notes.push({ note: m, subject_code: 'TXD' });
+  // Une seule note de taxe (TXD) par facture (règle BR-FR-06) : les mentions du régime sont réunies.
+  const tax = regimeMentions(inv.regime, i.vat_number, c.vat_number).join(' ');
+  if (tax) notes.push({ note: tax, subject_code: 'TXD' });
   const v = inv.vehicle;
   const vehicleNote = [[v.brand, v.model].filter(Boolean).join(' '), v.vin ? `VIN ${v.vin}` : '', v.plate ? `immatriculation ${v.plate}` : '', v.first_registration ? `1re mise en circulation ${v.first_registration}` : '', v.mileage != null ? `${Math.round(v.mileage)} km` : ''].filter(Boolean).join(', ');
   if (vehicleNote) notes.push({ note: `Véhicule : ${vehicleNote}` });
@@ -82,7 +87,9 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
     type_code: 380, // entier dans le schéma Super PDP (facture commerciale, UNTDID 1001)
     currency_code: 'EUR',
     // Profil EN16931 (Comfort) de la Factur-X : identifiant nu, cf. FAQ Super PDP « valeurs acceptées pour le BT-24 ».
-    process_control: { business_process_type: 'A1', specification_identifier: 'urn:cen.eu:en16931:2017' },
+    // BT-23 cadre de facturation (XP Z12-012, BR-FR-08) : B1 = facture de biens (le transport est l'accessoire de la vente
+    // du véhicule ; les factures mixtes biens + services ne sont pas gérées par l'e-reporting).
+    process_control: { business_process_type: 'B1', specification_identifier: 'urn:cen.eu:en16931:2017' },
     // BT-80 : pays de livraison — le bloc livraison du CII ne doit pas rester vide (règle PEPPOL-EN16931-R008, FAQ Super PDP).
     deliver_to_address: { country_code: buyerCc },
     // BT-72 : date de livraison = date de facture (le véhicule part à la facturation) — exigée en intracom (BR-IC-11).

@@ -116,8 +116,8 @@ async function selfTest(cfg: Cfg): Promise<void> {
   const cases: Array<{ regime: InvoiceRegime; client: InvoiceClient; b2c?: boolean }> = [
     { regime: 'normale', client: { name: 'Garage Dupont SARL', address: '1 rue de la Paix', postal_code: '75002', city: 'Paris', country: 'France', vat_number: 'FR12345678901', siren: '123456789', email: null } },
     { regime: 'intracom', client: { name: 'Van Boven Emmen B.V.', address: 'Phileas Foggstraat 1', postal_code: '7825 AJ', city: 'Emmen', country: 'Pays-Bas', vat_number: 'NL812345678B01', siren: null, email: null } },
-    { regime: 'export', client: { name: 'Auto Müller AG', address: 'Bahnhofstrasse 1', postal_code: '8001', city: 'Zürich', country: 'Suisse', vat_number: null, siren: null, email: null } },
-    { regime: 'marge', client: { name: 'M. Martin', address: '2 rue des Lilas', postal_code: '44000', city: 'Nantes', country: 'France', vat_number: null, siren: null, email: null }, b2c: true },
+    { regime: 'export', client: { name: 'Auto Müller AG', address: 'Bahnhofstrasse 1', postal_code: '8001', city: 'Zürich', country: 'Suisse', vat_number: null, siren: null, email: 'einkauf@automueller.ch' } },
+    { regime: 'marge', client: { name: 'M. Martin', address: '2 rue des Lilas', postal_code: '44000', city: 'Nantes', country: 'France', vat_number: null, siren: null, email: 'martin@example.org' }, b2c: true },
   ];
   for (const c of cases) {
     try {
