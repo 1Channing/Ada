@@ -27,6 +27,7 @@ import { createSign } from 'node:crypto';
 import { sharedSupabase as supabase } from '../src/lib/supabaseShared';
 import { recordLearningCase, resolveLearningCase } from './learningBox';
 import { pageAll } from '../src/lib/pageAll';
+import { linkNewSale } from './salesVehicleLink';
 
 const POLL_MS = 10 * 60 * 1000;
 
@@ -316,16 +317,20 @@ export async function syncOnce(creds: string): Promise<void> {
   // vente poussée depuis une négociation porte sa REF (fenêtre « référence »)
   // : la ligne du tableur la RETROUVE et la COMPLÈTE (champs vides seulement,
   // le dossier ADA fait toujours foi) au lieu de créer un deuxième dossier.
-  type Known = { id: string; reference: string | null; notes: string | null; purchase_price: number | null; sale_price: number | null; fees: number | null; commission_ht: number | null; commercial: string | null; buyer_contact_id: string | null; seller_contact_id: string | null; seller_contact_id_2: string | null; supplier_contact_id: string | null; client_contact_id: string | null; transaction_date: string | null; status: string | null; closed_at: string | null; transaction_type: string | null; vat_recoverable?: boolean | null };
+  type Known = { id: string; reference: string | null; notes: string | null; purchase_price: number | null; sale_price: number | null; fees: number | null; commission_ht: number | null; commercial: string | null; buyer_contact_id: string | null; seller_contact_id: string | null; seller_contact_id_2: string | null; supplier_contact_id: string | null; client_contact_id: string | null; transaction_date: string | null; status: string | null; closed_at: string | null; transaction_type: string | null; vat_recoverable?: boolean | null; invoice_number?: string | null };
   // TVA RÉCUPÉRABLE (30/09) : l'astérisque en fin de véhicule du tableur
   // devient une donnée du dossier, relue à CHAQUE passage (un « * » ajouté
   // après coup est pris). Colonne absente tant que le SQL n'est pas collé.
   const vatProbe = await supabase.from('transactions_admin').select('vat_recoverable').limit(1);
   const hasVat = !vatProbe.error;
+  // N° DE FACTURE DANS UN VRAI CHAMP (05/12) : invoice_number, posé à la création et dès que le tableur le donne
+  // (il est souvent rempli après coup) ; colonne absente tant que le SQL n'est pas collé → notes seulement.
+  const invProbe = await supabase.from('transactions_admin').select('invoice_number').limit(1);
+  const hasInvoice = !invProbe.error;
   // Par pages de 1 000 (plafond PostgREST, constat 02/10) : au-delà de 1 000
   // dossiers, une REF connue serait réinsérée en double.
   const { data: existing } = await pageAll((from, to) => supabase.from('transactions_admin')
-    .select(`id, reference, notes, purchase_price, sale_price, fees, commission_ht, commercial, buyer_contact_id, seller_contact_id, seller_contact_id_2, supplier_contact_id, client_contact_id, transaction_date, status, closed_at, transaction_type${hasVat ? ', vat_recoverable' : ''}`)
+    .select(`id, reference, notes, purchase_price, sale_price, fees, commission_ht, commercial, buyer_contact_id, seller_contact_id, seller_contact_id_2, supplier_contact_id, client_contact_id, transaction_date, status, closed_at, transaction_type${hasVat ? ', vat_recoverable' : ''}${hasInvoice ? ', invoice_number' : ''}`)
     .not('reference', 'is', null).order('id').range(from, to));
   // Fiche MC Export : le côté qui change de rôle à la bascule achat → vente.
   const { data: mcRow } = await supabase.from('contacts').select('id').eq('siren', '93033811600013').order('created_at', { ascending: true }).limit(1).maybeSingle();
@@ -502,6 +507,7 @@ export async function syncOnce(creds: string): Promise<void> {
           };
           upsert('Véhicule', s.vehicule); upsert('Facture', s.facture); upsert('VIN (fin)', s.vin);
         }
+        if (hasInvoice && s.facture && /\d/.test(s.facture) && !prev.invoice_number) patch.invoice_number = s.facture.toUpperCase().replace(/\s+/g, '');
         // L'onglet du dossier est décidé par refPlan, sur tous les onglets (une REF vue dans plusieurs onglets, 04/10).
         if (Object.keys(patch).length === 0) { skipped++; continue; }
         const { error } = await supabase.from('transactions_admin').update(patch as never).eq('id', prev.id);
@@ -526,8 +532,13 @@ export async function syncOnce(creds: string): Promise<void> {
         buyer_contact_id: buyerId,
         transaction_date: s.dateAchat,
         notes: tableurNotes,
+        ...(hasInvoice && s.facture && /\d/.test(s.facture) ? { invoice_number: s.facture.toUpperCase().replace(/\s+/g, '') } : {}),
       }).select('id').single();
       if (error) { console.warn(`[SHEET_SYNC] insert ${s.ref} impossible: ${error.message}`); continue; }
+      // VÉHICULE DU DOSSIER (05/12) : relié tout de suite quand ADA connaît un VIN complet sûr (fiche, FYC, facture
+      // d'achat, virement rattaché) qui finit par la fin de VIN du tableur et dont la marque / le modèle concordent ;
+      // sinon le cas part dans la boîte à apprendre. Jamais de devinette.
+      void linkNewSale((ins as { id: string }).id);
       known.set(s.ref, { id: (ins as { id: string }).id, reference: s.ref, notes: tableurNotes, purchase_price: s.prixAchat, sale_price: s.prixVente, fees: s.fraisHt, commission_ht: s.commissionHt, commercial: s.seller || null, buyer_contact_id: buyerId, transaction_date: s.dateAchat, status: 'en_cours', closed_at: null, transaction_type: 'sale' });
       inserted++;
     }
