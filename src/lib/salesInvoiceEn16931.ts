@@ -14,8 +14,14 @@
  * sinon sans adresse électronique : Super PDP fait alors l'e-reporting B2B international sans acheminement.
  * Pur : testé, sans réseau.
  */
-import { regimeMentions, FIXED_MENTIONS, countryCode, normVat, splitVat, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from './salesInvoices';
+import { regimeMentions, countryCode, normVat, splitVat, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from './salesInvoices';
 
+export const CODED_MENTIONS: Array<{ note: string; subject_code?: string }> = [
+  { note: 'Aucun escompte pour paiement anticipé.', subject_code: 'AAB' },
+  { note: 'Pénalités de retard : trois fois le taux d\'intérêt légal, exigibles sans rappel (art. L441-10 du code de commerce).', subject_code: 'PMD' },
+  { note: 'Indemnité forfaitaire pour frais de recouvrement de 40 € (art. D441-5 du code de commerce).', subject_code: 'PMT' },
+  { note: 'Le véhicule reste la propriété de MC EXPORT SAS jusqu\'au paiement intégral du prix (clause de réserve de propriété).' },
+];
 const dec = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 /** Schéma ISO 6523 des numéros de TVA par pays (liste CEF / Peppol) ; absent → pas d'adresse électronique. */
 const VAT_SCHEME: Record<string, string> = { FR: '9957', DE: '9930', BE: '9925', NL: '9944', ES: '9920', IT: '9906', AT: '9914', DK: '0184', SE: '0007', PL: '9945', PT: '9946', LU: '9938', IE: '9935', CZ: '9949', HU: '9910', RO: '9947', SK: '9950', SI: '9949', HR: '9934', LT: '9937', LV: '9939', EE: '9931', FI: '0213', BG: '9926', EL: '9933', CY: '9928', MT: '9943' };
@@ -66,7 +72,9 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
   const vehicleNote = [[v.brand, v.model].filter(Boolean).join(' '), v.vin ? `VIN ${v.vin}` : '', v.plate ? `immatriculation ${v.plate}` : '', v.first_registration ? `1re mise en circulation ${v.first_registration}` : '', v.mileage != null ? `${Math.round(v.mileage)} km` : ''].filter(Boolean).join(', ');
   if (vehicleNote) notes.push({ note: `Véhicule : ${vehicleNote}` });
   if (inv.notes?.trim()) notes.push({ note: inv.notes.trim() });
-  for (const m of FIXED_MENTIONS) notes.push({ note: m, subject_code: 'PMT' });
+  // Mentions obligatoires codées (XP Z12-012, règle BR-FR-05) : escompte (AAB), pénalités de retard (PMD), indemnité de
+  // recouvrement (PMT) ; la réserve de propriété reste une note libre. Les textes sont ceux du PDF (FIXED_MENTIONS).
+  for (const m of CODED_MENTIONS) notes.push(m);
   const vatTaxable = inv.totals.ht;
   const out: Record<string, unknown> = {
     number: inv.number,
@@ -77,6 +85,8 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
     process_control: { business_process_type: 'A1', specification_identifier: 'urn:cen.eu:en16931:2017' },
     // BT-80 : pays de livraison — le bloc livraison du CII ne doit pas rester vide (règle PEPPOL-EN16931-R008, FAQ Super PDP).
     deliver_to_address: { country_code: buyerCc },
+    // BT-72 : date de livraison = date de facture (le véhicule part à la facturation) — exigée en intracom (BR-IC-11).
+    delivery_information: { delivery_date: inv.issue_date },
     ...(inv.due_date ? { payment_due_date: inv.due_date } : {}),
     seller: {
       name: i.name,

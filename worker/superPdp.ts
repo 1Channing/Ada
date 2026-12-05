@@ -57,7 +57,7 @@ async function api(cfg: Cfg, path: string, init: RequestInit = {}): Promise<Resp
   if (res.status === 401) { token = null; }
   return res;
 }
-const errText = async (res: Response): Promise<string> => { const t = (await res.text()).slice(0, 600); try { const j = JSON.parse(t) as { message?: string; error?: string; errors?: unknown }; return j.message ?? j.error ?? (j.errors ? JSON.stringify(j.errors).slice(0, 600) : t); } catch { return t; } };
+const errText = async (res: Response): Promise<string> => { const t = (await res.text()).slice(0, 4000); try { const j = JSON.parse(t) as { message?: string; error?: string; errors?: unknown }; return j.message ?? j.error ?? (j.errors ? JSON.stringify(j.errors).slice(0, 2000) : t); } catch { return t; } };
 
 export function startSuperPdp(): void {
   const cfg = superPdpConfig();
@@ -92,7 +92,7 @@ async function selfTest(cfg: Cfg): Promise<void> {
     try {
       const en = buildEn16931({ number: `TEST-${c.regime.toUpperCase()}`, issue_date: new Date().toISOString().slice(0, 10), due_date: null, regime: c.regime, vat_rate: 20, issuer: seller, client: c.client, vehicle, lines, totals: invoiceTotals(lines, c.regime, 20), notes: null, b2c: c.b2c });
       const conv = await api(cfg, '/v1.beta/invoices/convert?from=en16931&to=cii', { method: 'POST', body: JSON.stringify(en), headers: { 'content-type': 'application/json', accept: 'application/xml' } });
-      if (!conv.ok) { console.warn(`[SUPERPDP] autotest ${c.regime} : conversion refusée (http ${conv.status}) : ${await errText(conv)}`); continue; }
+      if (!conv.ok) { console.warn(`[SUPERPDP] autotest ${c.regime} : conversion refusée (http ${conv.status}) : ${(await errText(conv)).replace(/ at \/\*:CrossIndustryInvoice[^\n]*/g, '')}`.slice(0, 2500)); continue; }
       const xml = await conv.text();
       const vf = new FormData();
       vf.append('file', new Blob([xml], { type: 'application/xml' }), `${c.regime}.xml`);
