@@ -33,6 +33,21 @@ export interface En16931Input {
   b2c?: boolean;
 }
 
+/** L'adresse électronique de l'acheteur (BT-49) telle qu'elle partira, ou null si rien ne permet de l'établir. */
+export function buyerElectronicAddress(c: Pick<InvoiceClient, 'country' | 'siren' | 'vat_number' | 'email'>): { scheme: string; value: string } | null {
+  const cc = countryCode(c.country) ?? splitVat(c.vat_number ?? '')?.country ?? 'FR';
+  const siren = (c.siren ?? '').replace(/\D/g, '');
+  const vat = c.vat_number ? normVat(c.vat_number) : null;
+  if (cc === 'FR' && siren.length >= 9) return { scheme: '0225', value: siren.slice(0, 9) };
+  if (vat && VAT_SCHEME[splitVat(vat)?.country ?? '']) return { scheme: VAT_SCHEME[splitVat(vat)!.country], value: vat };
+  if (c.email?.includes('@')) return { scheme: 'EM', value: c.email.trim() };
+  return null;
+}
+/** Ce qui manque pour transmettre (en plus de l'émission) : l'équipe le voit avant de cliquer. */
+export function einvoiceMissing(c: InvoiceClient, b2c: boolean): string[] {
+  return buyerElectronicAddress(c) ? [] : [`${b2c ? 'client particulier' : 'client sans SIREN ni n° de TVA reconnu'} : renseigne son e-mail (adresse électronique de facturation obligatoire)`];
+}
+
 export function vatCategory(regime: InvoiceRegime, rate: number): { code: 'S' | 'K' | 'G' | 'E'; rate: string | null; reason: string | null; reasonCode: string | null } {
   switch (regime) {
     case 'normale': return { code: 'S', rate: dec(rate), reason: null, reasonCode: null };
@@ -52,10 +67,8 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
   const buyerVat = c.vat_number ? normVat(c.vat_number) : null;
   // Adresse électronique de l'acheteur (BT-49, obligatoire en France, règle BR-FR-12) : SIREN en France (0225) ; n° de TVA
   // ailleurs quand le pays a un schéma ISO 6523 ; sinon l'e-mail (schéma EM : particulier, client hors UE sans n° de TVA).
-  const buyerElectronic = buyerCc === 'FR' && buyerSiren.length >= 9 ? { scheme: '0225', value: buyerSiren.slice(0, 9) }
-    : buyerVat && VAT_SCHEME[splitVat(buyerVat)?.country ?? ''] ? { scheme: VAT_SCHEME[splitVat(buyerVat)!.country], value: buyerVat }
-    : c.email?.includes('@') ? { scheme: 'EM', value: c.email.trim() } : null;
-  if (!buyerElectronic) throw new Error(`Facturation électronique : ${inv.b2c ? 'client particulier' : 'client sans SIREN ni n° de TVA reconnu'} — renseigne son e-mail sur la facture (adresse électronique BT-49 obligatoire).`);
+  const buyerElectronic = buyerElectronicAddress(c);
+  if (!buyerElectronic) throw new Error(`Facturation électronique : ${einvoiceMissing(c, !!inv.b2c)[0]}.`);
   const lines = inv.lines.filter((l) => Number(l.qty) > 0 && Number(l.unit_ht) >= 0).map((l, idx) => {
     const net = (Number(l.qty) || 0) * (Number(l.unit_ht) || 0);
     const rate = inv.regime === 'normale' ? (l.vat_rate ?? inv.vat_rate) : 0;

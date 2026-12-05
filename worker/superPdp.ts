@@ -222,7 +222,8 @@ async function transmit(cfg: Cfg, row: Row): Promise<void> {
     throw new Error(`Facture invalide selon les schematrons EN16931 : ${(fails.length ? fails : [r0.error ?? 'raison inconnue']).slice(0, 6).join(' | ')}`.slice(0, 1000));
   }
   // 3. Dépôt : Super PDP achemine (annuaire / Peppol) et fait l'e-reporting.
-  const q = new URLSearchParams({ external_id: row.number.slice(0, 64), processing_rule: rule });
+  // Bac à sable : les clients réels n'existent pas dans l'annuaire fictif, le pré-contrôle synchrone d'adresse est désactivé.
+  const q = new URLSearchParams({ external_id: row.number.slice(0, 64), processing_rule: rule, ...(cfg.mode === 'sandbox' ? { disable_pre_check: 'true' } : {}) });
   const post = await api(cfg, `/v1.beta/invoices?${q}`, { method: 'POST', body: facturx, headers: { 'content-type': 'application/pdf' } });
   if (!post.ok) throw new Error(`dépôt refusé (http ${post.status}) : ${await errText(post)}`);
   const inv = (await post.json()) as { id: number; processing_rule?: string; events?: Array<{ id: number; status_code: string; status_text: string; created_at: string; data?: { reason?: string } }> };

@@ -16,7 +16,7 @@ import {
   listSalesInvoices, listDealsForInvoicing, createDraftFromDeal, updateSalesInvoice, deleteDraftInvoice, issueInvoice, regenerateInvoicePdf, invoicePdfUrl, previewInvoicePdf,
   sendInvoiceToClient, requestVatCheck, readVatCheck, loadInvoicingConfig, saveInvoicingConfig, requestEinvoice, readSalesInvoice, type SalesInvoiceRow, type InvoicingConfig, type DealPick,
 } from '../services/salesInvoices';
-import { einvoiceLabel, EINVOICE_BAD } from '../lib/salesInvoiceEn16931';
+import { einvoiceLabel, EINVOICE_BAD, einvoiceMissing } from '../lib/salesInvoiceEn16931';
 import { REGIMES, REGIME_LABEL, REGIME_HELP, invoiceTotals, invoiceMissing, fmtEur, fmtDate, dueDateFrom, normVat, type InvoiceLine } from '../lib/salesInvoices';
 
 const STATUS_LABEL: Record<SalesInvoiceRow['status'], string> = { brouillon: 'Brouillon', emise: 'Émise', payee: 'Payée', annulee: 'Annulée' };
@@ -204,6 +204,8 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
     if (r.row) { onChange(r.row); onFlash(`Facture ${r.row.number} émise, PDF déposé.`); onIssued(); }
   };
   const transmit = async () => {
+    const lacks = einvoiceMissing(inv.client, !inv.client.siren && !inv.client.vat_number);
+    if (lacks.length) { onError(`Transmission impossible — ${lacks.join(' ; ')}. La facture étant émise, ajoute l'e-mail dans la fiche contact puis « Régénérer » n'est pas nécessaire : l'e-mail sert seulement à l'adressage électronique.`); return; }
     if (!confirm(`Transmettre la facture ${inv.number} par la facturation électronique ? Super PDP la convertit en Factur-X, la valide, l'achemine au client (${inv.client.name}) et déclare les données à l'administration. Irréversible.`)) return;
     setBusy('einvoice');
     const r = await requestEinvoice(inv);
