@@ -75,6 +75,37 @@ export function startSuperPdp(): void {
   setInterval(() => void tick(), POLL_MS);
 }
 
+/** Laboratoire (bac à sable) : app_config 'superpdp_lab' = { invoices: { <nom>: <en_invoice> } } déposé à la main ; chaque
+ *  facture est convertie en CII puis validée, le verdict rangé dans value.results[<nom>] (puis invoices vidé). Sert à
+ *  mettre au point le modèle sans redéployer le worker. */
+async function lab(cfg: Cfg): Promise<void> {
+  const { data } = await db.from('app_config').select('value').eq('key', 'superpdp_lab').maybeSingle();
+  const v = ((data as { value?: Record<string, unknown> } | null)?.value ?? {}) as { invoices?: Record<string, unknown>; results?: Record<string, unknown> };
+  const todo = Object.entries(v.invoices ?? {});
+  if (!todo.length) return;
+  const results: Record<string, unknown> = { ...(v.results ?? {}) };
+  for (const [name, en] of todo) results[name] = await convertAndValidate(cfg, en);
+  await db.from('app_config').update({ value: { invoices: {}, results }, updated_at: new Date().toISOString() }).eq('key', 'superpdp_lab');
+  console.warn(`[SUPERPDP] laboratoire : ${todo.map(([n]) => `${n} → ${String((results[n] as { verdict?: string })?.verdict ?? '?').slice(0, 60)}`).join(' ; ')}`.slice(0, 1500));
+}
+async function convertAndValidate(cfg: Cfg, en: unknown): Promise<{ verdict: string; detail: string; at: string }> {
+  const at = new Date().toISOString();
+  try {
+    const conv = await api(cfg, '/v1.beta/invoices/convert?from=en16931&to=cii', { method: 'POST', body: JSON.stringify(en), headers: { 'content-type': 'application/json', accept: 'application/xml' } });
+    if (!conv.ok) return { verdict: `conversion refusée (http ${conv.status})`, detail: (await errText(conv)).replace(/ at \/\*:CrossIndustryInvoice[^\n]*/g, '').slice(0, 4000), at };
+    const xml = await conv.text();
+    const vf = new FormData();
+    vf.append('file', new Blob([xml], { type: 'application/xml' }), 'lab.xml');
+    const val = await api(cfg, '/v1.beta/validation_reports', { method: 'POST', body: vf });
+    if (!val.ok) return { verdict: `validation impossible (http ${val.status})`, detail: await errText(val), at };
+    const rep = (await val.json()) as { data: Array<{ is_valid: boolean; conformance_level?: string; error?: string; subreports?: Array<{ validator: string; checks_count: number; failures: Array<{ message?: string; text?: string; id?: string; test?: string }> }> }> };
+    const r0 = rep.data?.[0];
+    const fails = (r0?.subreports ?? []).flatMap((sr) => sr.failures.map((f) => `${f.id ?? ''} ${f.message ?? f.text ?? f.test ?? ''}`.trim())).filter(Boolean);
+    const checks = (r0?.subreports ?? []).reduce((n, sr) => n + (sr.checks_count ?? 0), 0);
+    return { verdict: r0?.is_valid ? `VALIDE (${checks} contrôles, ${r0.conformance_level ?? ''})` : 'INVALIDE', detail: fails.join('\n').slice(0, 4000) || (r0?.error ?? ''), at };
+  } catch (e) { return { verdict: 'erreur', detail: e instanceof Error ? e.message : String(e), at }; }
+}
+
 /** Autotest (bac à sable) : une facture fictive par régime de TVA, convertie en CII puis passée aux schematrons — la preuve
  *  que notre modèle EN16931 est accepté avant toute vraie facture. Résultat dans les logs. */
 async function selfTest(cfg: Cfg): Promise<void> {
@@ -126,7 +157,7 @@ async function tick(): Promise<void> {
         console.warn(`[SUPERPDP] ${row.number} : ÉCHEC — ${msg.slice(0, 300)}`);
       }
     }
-    if (cfg) { await syncEvents(cfg); await reportPaid(cfg); }
+    if (cfg) { await syncEvents(cfg); await reportPaid(cfg); if (cfg.mode === 'sandbox') await lab(cfg); }
   } finally { running = false; }
 }
 
