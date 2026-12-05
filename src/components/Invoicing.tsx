@@ -10,11 +10,11 @@
  * e-reporting) ; le statut du cycle de vie et les événements s'affichent sur la facture ; « Payée » remonte l'encaissement.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, FileText, Send, Check, X, Settings2, Loader2, ExternalLink, RefreshCw, Trash2, ShieldCheck, AlertTriangle, Zap } from 'lucide-react';
+import { Plus, FileText, Send, Check, X, Settings2, Loader2, ExternalLink, RefreshCw, Trash2, ShieldCheck, AlertTriangle, Zap, BookOpen } from 'lucide-react';
 import { useAuth } from '../services/auth';
 import {
   listSalesInvoices, listDealsForInvoicing, createDraftFromDeal, updateSalesInvoice, deleteDraftInvoice, issueInvoice, regenerateInvoicePdf, invoicePdfUrl, previewInvoicePdf,
-  sendInvoiceToClient, requestVatCheck, readVatCheck, loadInvoicingConfig, saveInvoicingConfig, requestEinvoice, readSalesInvoice, cancelByCreditNote, creditedInvoice, type SalesInvoiceRow, type InvoicingConfig, type DealPick,
+  sendInvoiceToClient, requestVatCheck, readVatCheck, loadInvoicingConfig, saveInvoicingConfig, requestEinvoice, readSalesInvoice, cancelByCreditNote, creditedInvoice, loadInqomSalesConfig, saveInqomSalesConfig, sendInvoiceToInqom, type InqomSalesConfig, type SalesInvoiceRow, type InvoicingConfig, type DealPick,
 } from '../services/salesInvoices';
 import { einvoiceLabel, EINVOICE_BAD, einvoiceMissing } from '../lib/salesInvoiceEn16931';
 import { REGIMES, REGIME_LABEL, REGIME_HELP, invoiceTotals, invoiceMissing, fmtEur, fmtDate, dueDateFrom, normVat, formatInvoiceNumber, type InvoiceLine } from '../lib/salesInvoices';
@@ -27,6 +27,7 @@ export function Invoicing() {
   const { userId, email, displayName } = useAuth();
   const [rows, setRows] = useState<SalesInvoiceRow[]>([]);
   const [cfg, setCfg] = useState<InvoicingConfig | null>(null);
+  const [inqom, setInqom] = useState<InqomSalesConfig>({ email: '', auto: true });
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'toutes' | SalesInvoiceRow['status']>('toutes');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -35,8 +36,8 @@ export function Invoicing() {
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const reload = async () => {
-    const [{ rows: r, error: e1 }, { cfg: c, error: e2 }] = await Promise.all([listSalesInvoices(), loadInvoicingConfig()]);
-    setRows(r); setCfg(c); setError(e1 ?? e2);
+    const [{ rows: r, error: e1 }, { cfg: c, error: e2 }, iq] = await Promise.all([listSalesInvoices(), loadInvoicingConfig(), loadInqomSalesConfig()]);
+    setRows(r); setCfg(c); setInqom(iq); setError(e1 ?? e2);
   };
   useEffect(() => { void reload(); }, []);
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 4000); return () => clearTimeout(t); }, [flash]);
@@ -44,7 +45,9 @@ export function Invoicing() {
   const shown = rows.filter((r) => filter === 'toutes' || r.status === filter);
   const open = rows.find((r) => r.id === openId) ?? null;
   const put = (row: SalesInvoiceRow) => setRows((cur) => cur.map((r) => (r.id === row.id ? row : r)));
-  const totalDue = rows.filter((r) => r.status === 'emise').reduce((s, r) => s + (r.total_ttc ?? 0), 0);
+  // En attente de paiement : les factures émises — un avoir n'attend aucun règlement.
+  const due = rows.filter((r) => r.status === 'emise' && r.kind !== 'avoir');
+  const totalDue = due.reduce((s, r) => s + (r.total_ttc ?? 0), 0);
 
   const create = async (d: DealPick) => {
     if (!cfg) return;
@@ -59,7 +62,7 @@ export function Invoicing() {
     <div className="space-y-4">
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm px-4 py-3 flex items-center gap-3 flex-wrap">
         <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2"><FileText className="w-5 h-5 text-brand-ocean" /> Facturation</h2>
-        <span className="text-xs text-slate-500">{counts.emise} émise{counts.emise > 1 ? 's' : ''} en attente de paiement · {fmtEur(totalDue)}{cfg ? ` · prochain numéro ${formatInvoiceNumber(cfg)}` : ''}</span>
+        <span className="text-xs text-slate-500">{due.length} émise{due.length > 1 ? 's' : ''} en attente de paiement · {fmtEur(totalDue)}{cfg ? ` · prochain numéro ${formatInvoiceNumber(cfg)}` : ''}</span>
         <div className="ml-auto flex gap-2">
           <button onClick={() => setSettings((s) => !s)} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"><Settings2 className="w-4 h-4" /> Réglages</button>
           <button onClick={() => setPicking(true)} disabled={!cfg} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-brand-ocean hover:bg-brand-encre text-white disabled:opacity-50"><Plus className="w-4 h-4" /> Nouvelle facture</button>
@@ -67,7 +70,7 @@ export function Invoicing() {
       </div>
       {error && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
       {flash && <p className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{flash}</p>}
-      {settings && cfg && <SettingsPanel cfg={cfg} onSaved={(c) => { setCfg(c); setSettings(false); setFlash('Réglages enregistrés.'); }} onClose={() => setSettings(false)} />}
+      {settings && cfg && <SettingsPanel cfg={cfg} inqom={inqom} onSaved={(c, iq) => { setCfg(c); setInqom(iq); setSettings(false); setFlash('Réglages enregistrés.'); }} onClose={() => setSettings(false)} />}
       {picking && <DealPicker onPick={(d) => void create(d)} onClose={() => setPicking(false)} busy={busy === 'create'} />}
 
       <div className="flex gap-1.5 flex-wrap">
@@ -92,14 +95,14 @@ export function Invoicing() {
                 <td className="px-3 py-2 text-xs text-slate-600">{REGIME_LABEL[r.regime].split(' (')[0]}</td>
                 <td className="px-3 py-2 text-right font-medium text-slate-900">{r.kind === 'avoir' ? '− ' : ''}{fmtEur(r.total_ttc)}</td>
                 <td className={`px-3 py-2 text-xs ${r.status === 'emise' && r.due_date && r.due_date < new Date().toISOString().slice(0, 10) ? 'text-red-600 font-medium' : 'text-slate-600'}`}>{fmtDate(r.due_date)}</td>
-                <td className="px-3 py-2"><span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STATUS_CLS[r.status]}`}>{STATUS_LABEL[r.status]}</span>{r.credit_note_id && <span className="block text-[10px] text-slate-500">annulée par un avoir</span>}{r.sent_at && <span className="block text-[10px] text-slate-400">envoyée {fmtDate(r.sent_at)}</span>}{r.einvoice_id ? <span className={`block text-[10px] ${r.einvoice_status && EINVOICE_BAD.test(r.einvoice_status) ? 'text-red-600' : 'text-emerald-700'}`}>e-facture : {einvoiceLabel(r.einvoice_status)}</span> : r.einvoice_error ? <span className="block text-[10px] text-red-600">e-facture : erreur</span> : r.einvoice_requested_at ? <span className="block text-[10px] text-slate-400">e-facture : en cours…</span> : null}</td>
+                <td className="px-3 py-2"><span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STATUS_CLS[r.status]}`}>{r.kind === 'avoir' && r.status === 'emise' ? 'Émis' : STATUS_LABEL[r.status]}</span>{r.credit_note_id && <span className="block text-[10px] text-slate-500">annulée par un avoir</span>}{r.inqom_sent_at && <span className="block text-[10px] text-slate-400">Inqom {fmtDate(r.inqom_sent_at)}</span>}{r.sent_at && <span className="block text-[10px] text-slate-400">envoyée {fmtDate(r.sent_at)}</span>}{r.einvoice_id ? <span className={`block text-[10px] ${r.einvoice_status && EINVOICE_BAD.test(r.einvoice_status) ? 'text-red-600' : 'text-emerald-700'}`}>e-facture : {einvoiceLabel(r.einvoice_status)}</span> : r.einvoice_error ? <span className="block text-[10px] text-red-600">e-facture : erreur</span> : r.einvoice_requested_at ? <span className="block text-[10px] text-slate-400">e-facture : en cours…</span> : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      {open && cfg && <InvoiceEditor key={open.id} inv={open} cfg={cfg} me={{ userId, email, displayName }} onChange={put} onClose={() => setOpenId(null)} onDeleted={() => { setRows((cur) => cur.filter((r) => r.id !== open.id)); setOpenId(null); }} onFlash={setFlash} onError={setError} onIssued={() => void reload()} />}
+      {open && cfg && <InvoiceEditor key={open.id} inv={open} cfg={cfg} inqom={inqom} me={{ userId, email, displayName }} onChange={put} onClose={() => setOpenId(null)} onDeleted={() => { setRows((cur) => cur.filter((r) => r.id !== open.id)); setOpenId(null); }} onFlash={setFlash} onError={setError} onIssued={() => void reload()} />}
     </div>
   );
 }
@@ -134,8 +137,9 @@ function DealPicker({ onPick, onClose, busy }: { onPick: (d: DealPick) => void; 
   );
 }
 
-function SettingsPanel({ cfg, onSaved, onClose }: { cfg: InvoicingConfig; onSaved: (c: InvoicingConfig) => void; onClose: () => void }) {
+function SettingsPanel({ cfg, inqom, onSaved, onClose }: { cfg: InvoicingConfig; inqom: InqomSalesConfig; onSaved: (c: InvoicingConfig, iq: InqomSalesConfig) => void; onClose: () => void }) {
   const [c, setC] = useState<InvoicingConfig>(cfg);
+  const [iq, setIq] = useState<InqomSalesConfig>(inqom);
   const [err, setErr] = useState<string | null>(null);
   const iss = (k: keyof InvoicingConfig['issuer'], label: string, w = '') => (
     <label className={`text-xs text-slate-600 ${w}`}>{label}<input value={c.issuer[k]} onChange={(e) => setC({ ...c, issuer: { ...c.issuer, [k]: e.target.value } })} className={`${input} mt-0.5`} /></label>
@@ -153,14 +157,19 @@ function SettingsPanel({ cfg, onSaved, onClose }: { cfg: InvoicingConfig; onSave
         <label className="text-xs text-slate-600">Délai de paiement (jours)<input type="number" value={c.payment_days} onChange={(e) => setC({ ...c, payment_days: Number(e.target.value) })} className={`${input} mt-0.5`} /></label>
       </div>
       <p className="text-[11px] text-slate-500">Le prochain numéro ne se touche qu'à la reprise d'une numérotation existante : les numéros doivent rester continus (FAC665 était le dernier du tableur le 02/12).</p>
+      <div className="grid md:grid-cols-4 gap-3 items-end border-t border-slate-100 pt-3">
+        <label className="text-xs text-slate-600 md:col-span-2">Boîte Inqom des ventes (dépôt des factures et avoirs)<input value={iq.email} onChange={(e) => setIq({ ...iq, email: e.target.value })} placeholder="vente.mc-export@inqombox.com" className={`${input} mt-0.5`} /></label>
+        <label className="text-xs text-slate-600 flex items-center gap-2 pb-1.5"><input type="checkbox" checked={iq.auto} onChange={(e) => setIq({ ...iq, auto: e.target.checked })} /> Envoi automatique à l'émission</label>
+      </div>
+      <p className="text-[11px] text-slate-500">L'adresse de dépôt des ventes se lit dans Inqom (Paramètres → Collecte des documents) ; celle des achats est réglée dans Trésorerie → Achats. Le PDF part de la boîte de la personne qui émet.</p>
       {err && <p className="text-xs text-red-600">{err}</p>}
-      <button onClick={() => void saveInvoicingConfig(c).then((e) => (e ? setErr(e) : onSaved(c)))} className="text-sm px-3 py-1.5 rounded-lg bg-brand-ocean text-white hover:bg-brand-encre">Enregistrer</button>
+      <button onClick={() => void Promise.all([saveInvoicingConfig(c), saveInqomSalesConfig(iq)]).then(([e1, e2]) => (e1 ?? e2 ? setErr(e1 ?? e2) : onSaved(c, iq)))} className="text-sm px-3 py-1.5 rounded-lg bg-brand-ocean text-white hover:bg-brand-encre">Enregistrer</button>
     </div>
   );
 }
 
-function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, onError, onIssued }: {
-  inv: SalesInvoiceRow; cfg: InvoicingConfig; me: { userId: string | null; email: string | null; displayName: string | null };
+function InvoiceEditor({ inv, cfg, inqom, me, onChange, onClose, onDeleted, onFlash, onError, onIssued }: {
+  inv: SalesInvoiceRow; cfg: InvoicingConfig; inqom: InqomSalesConfig; me: { userId: string | null; email: string | null; displayName: string | null };
   onChange: (r: SalesInvoiceRow) => void; onClose: () => void; onDeleted: () => void; onFlash: (s: string) => void; onError: (s: string | null) => void; onIssued: () => void;
 }) {
   const draft = inv.status === 'brouillon';
@@ -201,18 +210,31 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
     const r = await issueInvoice(inv, cfg);
     setBusy(null);
     if (r.error) { onError(r.error); return; }
-    if (r.row) { onChange(r.row); onFlash(`Facture ${r.row.number} émise, PDF déposé.`); onIssued(); }
+    if (r.row) {
+      let row = r.row;
+      if (inqom.auto && inqom.email && await toInqom(row, true)) row = { ...row, inqom_sent_at: new Date().toISOString() };
+      onChange(row); onFlash(`Facture ${row.number} émise, PDF déposé${row.inqom_sent_at ? ', transmise à Inqom' : ''}.`); onIssued();
+    }
   };
   const [credited, setCredited] = useState<{ number: string; issue_date: string } | null>(null);
   useEffect(() => { if (inv.kind === 'avoir') void creditedInvoice(inv).then(setCredited); }, [inv.id, inv.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Dépôt chez Inqom : à la demande, ou de lui-même à l'émission quand la boîte des ventes est réglée en automatique.
+  const toInqom = async (row: SalesInvoiceRow, silent = false): Promise<boolean> => {
+    if (!me.userId || !me.email) { if (!silent) onError('Connecte-toi avec ton adresse Google Workspace.'); return false; }
+    const e = await sendInvoiceToInqom(row, inqom.email, { userId: me.userId, email: me.email, displayName: me.displayName });
+    if (e) { if (!silent) onError(e); else onFlash(`${row.kind === 'avoir' ? 'Avoir' : 'Facture'} ${row.number} émis${row.kind === 'avoir' ? '' : 'e'} — non déposé${row.kind === 'avoir' ? '' : 'e'} chez Inqom : ${e}`); return false; }
+    return true;
+  };
   const cancel = async () => {
     if (!confirm(`Annuler la facture ${inv.number} par un avoir ?\n\nUn avoir ${formatInvoiceNumber(cfg)} du même montant (${fmtEur(totals.ttc)}) sera émis à ${inv.client.name}, PDF déposé, et la facture passera « annulée ». Une facture émise ne s'efface jamais.${inv.einvoice_id ? '\n\nLa facture a été transmise par la facturation électronique : transmets aussi l\'avoir.' : ''}`)) return;
     setBusy('cancel');
     const r = await cancelByCreditNote(inv, cfg, me.userId);
     setBusy(null);
     if (r.error) { onError(r.error); return; }
+    let viaInqom = false;
+    if (r.avoir && inqom.auto && inqom.email) viaInqom = await toInqom(r.avoir, true);
     onChange({ ...inv, status: 'annulee', credit_note_id: r.avoir?.id ?? null });
-    onFlash(`Avoir ${r.avoir?.number} émis, facture ${inv.number} annulée.`);
+    onFlash(`Avoir ${r.avoir?.number} émis, facture ${inv.number} annulée${viaInqom ? ', avoir transmis à Inqom' : ''}.`);
     onIssued();
   };
   const transmit = async () => {
@@ -255,12 +277,13 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
         <h3 className="text-base font-semibold text-slate-900">{inv.number ? `${inv.kind === 'avoir' ? 'Avoir' : 'Facture'} ${inv.number}` : 'Brouillon de facture'}</h3>
         {inv.kind === 'avoir' && credited && <span className="text-xs text-slate-500">annule la facture {credited.number} du {fmtDate(credited.issue_date)}</span>}
         {inv.credit_note_id && <span className="text-xs text-slate-500">annulée par un avoir</span>}
-        <span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STATUS_CLS[inv.status]}`}>{STATUS_LABEL[inv.status]}</span>
+        <span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STATUS_CLS[inv.status]}`}>{inv.kind === 'avoir' && inv.status === 'emise' ? 'Émis' : STATUS_LABEL[inv.status]}</span>
         {inv.transaction_id && <a href={`/admin`} className="text-xs text-brand-ocean hover:underline flex items-center gap-1"><ExternalLink className="w-3 h-3" /> dossier de vente</a>}
         <div className="ml-auto flex gap-2 flex-wrap">
           <button onClick={() => void openPdf()} disabled={busy === 'preview'} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50">{busy === 'preview' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />} {inv.pdf_path ? 'Voir le PDF' : 'Aperçu PDF'}</button>
           {!draft && inv.number && <button onClick={() => { setBusy('regen'); void regenerateInvoicePdf(inv, cfg).then((e) => { setBusy(null); if (e) onError(e); else onFlash('PDF régénéré.'); }); }} disabled={busy === 'regen'} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50" title="Refaire le PDF à l'identique (même numéro, mêmes données)"><RefreshCw className="w-4 h-4" /> Régénérer</button>}
           {inv.status === 'emise' && <button onClick={() => setMailOpen((o) => !o)} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-brand-ocean bg-white text-brand-ocean hover:bg-blue-50"><Send className="w-4 h-4" /> Envoyer au client</button>}
+          {!draft && inv.number && inv.status !== 'annulee' && <button onClick={() => { setBusy('inqom'); void toInqom(inv).then((ok) => { setBusy(null); if (ok) { onChange({ ...inv, inqom_sent_at: new Date().toISOString() }); onFlash(`${inv.kind === 'avoir' ? 'Avoir' : 'Facture'} ${inv.number} en file d'envoi vers Inqom.`); } }); }} disabled={busy === 'inqom'} className={`flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border bg-white hover:bg-slate-50 disabled:opacity-50 ${inv.inqom_sent_at ? 'border-slate-200 text-slate-500' : 'border-slate-300 text-slate-700'}`} title={inv.inqom_sent_at ? `Déposé chez Inqom le ${fmtDate(inv.inqom_sent_at)} — renvoyer` : 'Déposer le PDF dans la boîte Inqom des ventes'}>{busy === 'inqom' ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookOpen className="w-4 h-4" />} {inv.inqom_sent_at ? 'Inqom ✓' : 'Transmettre à Inqom'}</button>}
           {(inv.status === 'emise' || inv.status === 'payee') && inv.number && !inv.einvoice_id && <button onClick={() => void transmit()} disabled={busy === 'einvoice' || (!!inv.einvoice_requested_at && !inv.einvoice_error)} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-violet-300 bg-white text-violet-800 hover:bg-violet-50 disabled:opacity-50" title="Facturation électronique : Factur-X, acheminement au client par la plateforme agréée, e-reporting à l'administration">{busy === 'einvoice' || (inv.einvoice_requested_at && !inv.einvoice_error) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />} {inv.einvoice_error ? 'Réessayer la transmission' : inv.einvoice_requested_at ? 'Transmission en cours…' : 'Transmettre (e-facture)'}</button>}
           {inv.status === 'emise' && inv.kind !== 'avoir' && <button onClick={() => { const d = prompt('Date du paiement (AAAA-MM-JJ)', new Date().toISOString().slice(0, 10)); if (d) void save({ status: 'payee', paid_at: new Date(d).toISOString() }); }} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"><Check className="w-4 h-4" /> Payée</button>}
           {(inv.status === 'emise' || inv.status === 'payee') && inv.kind !== 'avoir' && <button onClick={() => void cancel()} disabled={busy === 'cancel'} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-50" title="Une facture émise ne s'efface jamais : un avoir du même montant l'annule">{busy === 'cancel' ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />} Annuler par un avoir</button>}

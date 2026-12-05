@@ -1,5 +1,5 @@
 /** Facturation des ventes (04/12) : régimes de TVA, mentions, totaux, manques avant émission, normalisation VIES. */
-import { invoiceTotals, regimeMentions, suggestRegime, invoiceMissing, normVat, splitVat, isEuVat, countryCode, linesFromDeal, dueDateFrom, formatInvoiceNumber, type InvoiceIssuer, type InvoiceClient, type InvoiceVehicle } from '../src/lib/salesInvoices';
+import { invoiceTotals, regimeMentions, suggestRegime, invoiceMissing, normVat, splitVat, isEuVat, countryCode, linesFromDeal, dueDateFrom, formatInvoiceNumber, inqomSalesMailBody, type InvoiceIssuer, type InvoiceClient, type InvoiceVehicle } from '../src/lib/salesInvoices';
 let fails = 0;
 const ok = (cond: boolean, what: string, got?: unknown) => { if (cond) console.log(`✓ ${what}`); else { fails++; console.error(`✗ ${what}${got !== undefined ? ` — obtenu : ${JSON.stringify(got)}` : ''}`); } };
 const issuer: InvoiceIssuer = { name: 'MC EXPORT SAS', address: '88bis avenue Jean Boutton', postal_code: '49130', city: 'Les Ponts-de-Cé', country: 'France', siren: '930 338 116', vat_number: 'FR89930338116', rcs: 'RCS Angers 930 338 116', capital: '', email: '', phone: '', iban: '', bic: '' };
@@ -25,6 +25,8 @@ ok(invoiceMissing({ ...base, regime: 'marge' }, { ...issuer, siren: '' })[0].sta
 const ld = linesFromDeal({ sale_price: 30000, fees: 400, vehicle });
 ok(ld.length === 1 && ld[0].unit_ht === 30000 && /BMW iX3 · VIN WBY11AA050CX12345 · immat\. GH-123-JK · 1re MEC 15\/03\/2023 · 25[\s\u202f]000 km/.test(ld[0].label), 'lignes depuis le dossier : le véhicule décrit, seul (les frais ne figurent jamais sur nos factures)', ld[0].label);
 ok(dueDateFrom('2026-12-04', 30) === '2027-01-03', 'échéance à 30 jours');
+const im = inqomSalesMailBody({ kind: 'avoir', number: 'FAC00000668', issue_date: '2026-12-05', client: { name: 'AUTOGROEP OOSTENDORP', country: 'NL', vat_number: 'NL803335544B02' }, regime: 'marge', totals: { ht: 16200, vat: 0, ttc: 16200 }, vehicle, credits: { number: 'FAC00000667', issue_date: '2026-12-05' } });
+ok(im.subject === 'Avoir FAC00000668 du 05/12/2026 – AUTOGROEP OOSTENDORP' && /Annule la facture FAC00000667 du 05\/12\/2026/.test(im.body) && /Net à rembourser/.test(im.body) && /TVA : néant/.test(im.body), 'e-mail Inqom d\'un avoir : objet, référence, net à rembourser', im);
 ok(formatInvoiceNumber({ prefix: 'FAC', next_number: 667, digits: 8 }) === 'FAC00000667' && formatInvoiceNumber({ prefix: 'FAC', next_number: 667 }) === 'FAC00000667', 'numéro à la formule FAC00000667');
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

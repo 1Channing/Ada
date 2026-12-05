@@ -6,7 +6,7 @@
  */
 import { supabase } from '../lib/supabase';
 import { ADMIN_BUCKET } from './storageAccess';
-import { invoiceTotals, linesFromDeal, suggestRegime, normVat, dueDateFrom, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from '../lib/salesInvoices';
+import { invoiceTotals, linesFromDeal, suggestRegime, normVat, dueDateFrom, inqomSalesMailBody, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from '../lib/salesInvoices';
 import { buildInvoicePdf } from '../lib/salesInvoicePdf';
 
 const untyped = supabase as unknown as { from: (t: string) => any; rpc: (f: string, args?: Record<string, unknown>) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -25,6 +25,8 @@ export interface SalesInvoiceRow {
   einvoice_events?: EinvoiceEvent[]; facturx_path?: string | null; paid_reported_at?: string | null;
   /** Avoirs (05/12) : nature, facture annulée (sur l'avoir), avoir (sur la facture annulée). */
   kind?: 'facture' | 'avoir'; credits_invoice_id?: string | null; credit_note_id?: string | null;
+  /** Dépôt chez Inqom (05/12). */
+  inqom_email_id?: string | null; inqom_sent_at?: string | null;
 }
 export interface EinvoiceEvent { id?: number; status_code: string; status_text?: string; created_at: string; reason?: string }
 export interface InvoicingConfig { prefix: string; next_number: number; /** Chiffres du numéro, complété de zéros (FAC00000667). */ digits: number; payment_days: number; issuer: InvoiceIssuer }
@@ -224,6 +226,32 @@ export async function requestEinvoice(inv: SalesInvoiceRow): Promise<{ row: Sale
 export async function readSalesInvoice(id: string): Promise<SalesInvoiceRow | null> {
   const { data } = await untyped.from('sales_invoices').select('*').eq('id', id).maybeSingle();
   return data ? fix(data as Record<string, unknown>) : null;
+}
+
+/** Boîte de dépôt Inqom des ventes (app_config 'inqom_ventes'), distincte de celle des achats. */
+export interface InqomSalesConfig { email: string; auto: boolean }
+export async function loadInqomSalesConfig(): Promise<InqomSalesConfig> {
+  const { data } = await untyped.from('app_config').select('value').eq('key', 'inqom_ventes').maybeSingle();
+  const v = ((data as { value?: Record<string, unknown> } | null)?.value ?? {}) as Partial<InqomSalesConfig>;
+  return { email: typeof v.email === 'string' ? v.email : '', auto: v.auto !== false };
+}
+export async function saveInqomSalesConfig(cfg: InqomSalesConfig): Promise<string | null> {
+  const { error } = await untyped.from('app_config').upsert({ key: 'inqom_ventes', value: { email: cfg.email.trim(), auto: cfg.auto }, updated_at: new Date().toISOString() });
+  return error ? error.message : null;
+}
+/** Dépôt d'une facture ou d'un avoir chez Inqom : e-mail avec le PDF depuis la boîte de la personne connectée. */
+export async function sendInvoiceToInqom(inv: SalesInvoiceRow, to: string, me: { userId: string; email: string; displayName: string | null }): Promise<string | null> {
+  if (!inv.number || !inv.pdf_path || !inv.issue_date) return 'Émets la facture d\'abord.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())) return 'Boîte Inqom des ventes à renseigner dans les réglages.';
+  const credits = inv.kind === 'avoir' ? await creditedInvoice(inv) : null;
+  const { subject, body } = inqomSalesMailBody({ kind: inv.kind, number: inv.number, issue_date: inv.issue_date, client: inv.client, regime: inv.regime, totals: invoiceTotals(inv.lines, inv.regime, inv.vat_rate), vehicle: inv.vehicle, credits });
+  const { data, error } = await untyped.from('dossier_emails').insert({
+    transaction_id: null, contact_id: null, batch_id: null, kind: 'facture_vente_inqom', to_email: to.trim(), subject, body,
+    attachments: [{ path: inv.pdf_path, name: `${inv.kind === 'avoir' ? 'Avoir' : 'Facture'} ${inv.number}.pdf` }], sender_email: me.email, sender_name: me.displayName, sent_by: me.userId,
+  }).select('id').single();
+  if (error) return /dossier_emails_rattachement|facture_vente_inqom/.test(error.message) ? 'Inqom ventes : colle le SQL du 05/12 (ventes_inqom) dans l\'éditeur Supabase.' : error.message;
+  const { error: e2 } = await untyped.from('sales_invoices').update({ inqom_email_id: (data as { id: string }).id, inqom_sent_at: new Date().toISOString() }).eq('id', inv.id);
+  return e2 ? e2.message : null;
 }
 
 /** VIES : dépose (ou redemande) la vérification ; le worker répond en quelques secondes. */

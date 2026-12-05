@@ -118,6 +118,21 @@ export function linesFromDeal(d: { sale_price: number | null; fees?: number | nu
   if (d.sale_price != null && d.sale_price > 0) out.push({ label: vehicleLabel(d.vehicle), qty: 1, unit_ht: d.sale_price, vat_rate: 20 });
   return out;
 }
+/** L'e-mail de dépôt d'une facture de vente (ou d'un avoir) chez Inqom : objet et corps lisibles par le cabinet. */
+export function inqomSalesMailBody(inv: { kind?: 'facture' | 'avoir'; number: string; issue_date: string; client: { name: string; country: string; vat_number: string | null }; regime: InvoiceRegime; totals: InvoiceTotals; vehicle: InvoiceVehicle; credits?: InvoiceCredit | null }): { subject: string; body: string } {
+  const avoir = inv.kind === 'avoir';
+  const subject = `${avoir ? 'Avoir' : 'Facture de vente'} ${inv.number} du ${fmtDate(inv.issue_date)} – ${inv.client.name}`;
+  const lines = [
+    `${avoir ? 'Avoir' : 'Facture de vente'} transmis${avoir ? '' : 'e'} par ADA (MC Export).`,
+    `Client : ${inv.client.name}${inv.client.country ? ` (${inv.client.country})` : ''}${inv.client.vat_number ? ` · TVA ${inv.client.vat_number}` : ''}`,
+    `Numéro : ${inv.number} · Date : ${fmtDate(inv.issue_date)}`,
+    avoir && inv.credits ? `Annule la facture ${inv.credits.number} du ${fmtDate(inv.credits.issue_date)}` : null,
+    `Montant HT : ${fmtEur(inv.totals.ht)} · TVA : ${inv.regime === 'normale' ? fmtEur(inv.totals.vat) : 'néant'} · ${avoir ? 'Net à rembourser' : 'Net à payer'} : ${fmtEur(inv.totals.ttc)}`,
+    `Régime de TVA : ${REGIME_LABEL[inv.regime]}`,
+    `Véhicule : ${vehicleLabel(inv.vehicle)}`,
+  ].filter((x): x is string => !!x);
+  return { subject, body: lines.join('\n') };
+}
 /** Le numéro tel qu'il sera attribué : préfixe + numéro sur `digits` chiffres (FAC00000667). */
 export const formatInvoiceNumber = (cfg: { prefix: string; next_number: number; digits?: number }, n = cfg.next_number): string => `${cfg.prefix}${String(n).padStart(cfg.digits ?? 8, '0')}`;
 export function vehicleLabel(v: InvoiceVehicle): string {
