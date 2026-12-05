@@ -38,6 +38,15 @@ export function superPdpConfig(env: NodeJS.ProcessEnv = process.env): Cfg | null
 
 /** Jeton OAuth 2.1 client_credentials (30 min) : gardé en mémoire, renouvelé 1 min avant expiration. */
 let token: { value: string; exp: number } | null = null;
+/** L'entreprise vue par Super PDP avec ces identifiants (en bac à sable : une entreprise fictive, « Tricatel »…). */
+let company: { formal_name?: string; trade_name?: string; number?: string; env?: string } | null = null;
+async function companyMe(cfg: Cfg): Promise<typeof company> {
+  if (company) return company;
+  const res = await api(cfg, '/v1.beta/companies/me');
+  if (!res.ok) throw new Error(`Super PDP : entreprise illisible (http ${res.status}) : ${await errText(res)}`);
+  company = (await res.json()) as NonNullable<typeof company>;
+  return company;
+}
 async function getToken(cfg: Cfg): Promise<string> {
   if (token && token.exp > Date.now() + 60_000) return token.value;
   const res = await fetch(`${cfg.endpoint}/oauth2/token`, {
@@ -68,6 +77,7 @@ export function startSuperPdp(): void {
     void api(cfg, '/v1.beta/companies/me').then(async (res) => {
       if (!res.ok) { console.warn(`[SUPERPDP] identifiants ${cfg.mode} refusés (http ${res.status}) : ${await errText(res)}`); return; }
       const c = (await res.json()) as { formal_name?: string; trade_name?: string; number?: string; env?: string };
+      company = c;
       console.warn(`[SUPERPDP] connecté en ${cfg.mode} : ${c.formal_name ?? c.trade_name ?? '?'} (${c.number ?? '?'}, environnement ${c.env ?? '?'})`);
       if (cfg.mode === 'sandbox') await selfTest(cfg);
     }).catch((e) => console.warn(`[SUPERPDP] connexion impossible : ${e instanceof Error ? e.message : String(e)}`));
@@ -210,8 +220,14 @@ export function processingRule(client: InvoiceClient): 'B2B' | 'B2BInt' | 'B2C' 
 async function transmit(cfg: Cfg, row: Row): Promise<void> {
   if (row.status !== 'emise' && row.status !== 'payee') throw new Error(`facture ${row.status} : seule une facture émise se transmet`);
   if (!row.number || !row.pdf_path) throw new Error('facture sans numéro ou sans PDF');
-  const iss = await issuer();
+  let iss = await issuer();
   if (!iss.siren || !iss.vat_number) throw new Error('Réglages de facturation incomplets : SIREN et n° de TVA de MC Export requis');
+  if (cfg.mode === 'sandbox') {
+    // Bac à sable : Super PDP n'accepte qu'une facture dont le vendeur est l'entreprise fictive liée à la session
+    // (« L'entreprise (000000001) liée à cette session ne correspond pas au vendeur de la facture ») — on signe à son nom.
+    const c = await companyMe(cfg);
+    if (c?.number) iss = { ...iss, name: c.formal_name ?? c.trade_name ?? iss.name, siren: c.number };
+  }
   const rule = processingRule(row.client);
   let credits: { number: string; issue_date: string } | null = null;
   if (row.kind === 'avoir' && row.credits_invoice_id) {
