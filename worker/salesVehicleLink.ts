@@ -18,7 +18,7 @@
 import { sharedSupabase as supabase } from '../src/lib/supabaseShared';
 import { pageAll } from '../src/lib/pageAll';
 import { recordLearningCase, resolveLearningCase } from './learningBox';
-import { decide, summarize, sheetFacts, vinOk, vinKey, type Candidate, type SaleRow, type Decision, type KnownInvoice, invoiceKey } from '../src/lib/salesVehicleLink';
+import { decide, reconcile, summarize, sheetFacts, vinOk, vinKey, type Candidate, type SaleRow, type Decision, type KnownInvoice, invoiceKey } from '../src/lib/salesVehicleLink';
 
 const db = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 const POLL_MS = 60_000;
@@ -98,7 +98,7 @@ export interface Report {
 }
 
 export function decideAll(ctx: Ctx): Decision[] {
-  return ctx.sales.map((s) => decide(s, ctx.candidates, ctx));
+  return reconcile(ctx.sales.map((s) => decide(s, ctx.candidates, ctx)));
 }
 
 function buildReport(ctx: Ctx, decisions: Decision[], mode: Report['mode']): Report {

@@ -171,13 +171,15 @@ export function decide(sale: SaleRow, cands: Candidate[], ctx: { vehicleTx: Map<
     const dated = members.find((m) => m.date)?.date ?? null;
     const priced = members.find((m) => m.price != null)?.price ?? null;
     groups.push({ vin, members, compat, ownedBy: owned, date: dated, price: priced });
-    for (const m of members) base.candidates.push({ source: m.source, vin, brand: m.brand ?? brandFromVin(vin), model: m.model ?? null, why: owned ? `fiche déjà reliée au dossier ${owned}` : compat === 'match' ? 'marque / modèle compatibles' : compat === 'conflict' ? 'marque / modèle incompatibles avec le libellé' : 'marque / modèle non vérifiables' });
+    for (const m of members) base.candidates.push({ source: m.source, vin, brand: m.brand ?? brandFromVin(vin), model: m.model ?? null, why: compat === 'conflict' ? 'marque / modèle incompatibles avec le libellé' : owned ? `fiche déjà reliée au dossier ${owned}` : compat === 'match' ? 'marque / modèle compatibles' : 'marque / modèle non vérifiables' });
   }
   let keep = groups.filter((g) => !g.ownedBy && g.compat === 'match');
   if (keep.length === 0) {
     const unknown = groups.filter((g) => !g.ownedBy && g.compat === 'unknown');
     if (unknown.length) return { ...base, status: 'ambigu', reason: `${unknown.length} VIN finissant par ${facts.vinEnd} mais marque / modèle non vérifiables face à « ${facts.vehicule ?? '?'} »` };
-    return { ...base, status: 'introuvable', reason: groups.length ? `${groups.length} VIN finissant par ${facts.vinEnd} mais ${groups.some((g) => g.ownedBy) ? 'déjà relié(s) à un autre dossier' : 'incompatible(s) avec le libellé'}` : `aucun VIN complet finissant par ${facts.vinEnd} dans ADA` };
+    const incompatible = groups.filter((g) => g.compat === 'conflict').length;
+    const owned = groups.filter((g) => g.ownedBy && g.compat !== 'conflict').length;
+    return { ...base, status: 'introuvable', reason: groups.length ? `${groups.length} VIN finissant par ${facts.vinEnd} mais ${[incompatible ? `${incompatible} incompatible(s) avec le libellé` : '', owned ? `${owned} déjà relié(s) à un autre dossier (même voiture vendue deux fois, ou même fin de VIN par hasard)` : ''].filter(Boolean).join(' et ')}` : `aucun VIN complet finissant par ${facts.vinEnd} dans ADA` };
   }
   if (keep.length > 1) {
     // Départage : date de la source proche de la date du dossier (45 jours), puis prix d'achat identique.
@@ -206,6 +208,16 @@ export function decide(sale: SaleRow, cands: Candidate[], ctx: { vehicleTx: Map<
 }
 const DISPLAY: Record<string, string> = { MERCEDES: 'MERCEDES-BENZ', VW: 'VOLKSWAGEN', ALFA: 'ALFA ROMEO', 'LAND ROVER': 'LAND ROVER' };
 export const displayBrand = (b: string): string => DISPLAY[b] ?? b;
+
+/** Un même VIN ne peut être relié qu'à UN dossier par passage : deux dossiers qui le réclament deviennent ambigus (même
+ *  voiture saisie sous deux REF, ou deux voitures à la même fin de VIN dont une seule a sa fiche). */
+export function reconcile(decisions: Decision[]): Decision[] {
+  const claims = new Map<string, number>();
+  for (const d of decisions) if (d.status === 'relie' && d.vin) claims.set(d.vin, (claims.get(d.vin) ?? 0) + 1);
+  return decisions.map((d) => (d.status === 'relie' && d.vin && (claims.get(d.vin) ?? 0) > 1
+    ? { ...d, status: 'ambigu', vehicle_id: undefined, create: undefined, reason: `le VIN ${d.vin} est réclamé par ${claims.get(d.vin)} dossiers (${decisions.filter((x) => x.vin === d.vin && x.status === 'relie').map((x) => x.ref).join(', ')}) : même voiture sous deux REF, ou fin de VIN commune — à trancher à la main` }
+    : d));
+}
 
 /** Résumé chiffré d'une liste de décisions (rapport de simulation). */
 export function summarize(decisions: Decision[]): Record<Status, number> {

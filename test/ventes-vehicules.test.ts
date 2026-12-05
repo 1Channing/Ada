@@ -3,7 +3,7 @@
  * bancaire, ambigu (deux VIN compatibles), introuvable (aucun VIN), facture seule, vehicle_id déjà posé, fiche d'un
  * autre dossier jamais volée, faux VIN bancaire écarté, libellé incompatible écarté, année-modèle déduite.
  */
-import { sheetFacts, vinOk, modelYearFromVin, brandFromVin, brandFromLabel, labelCompat, decide, invoiceKey, summarize, type Candidate, type SaleRow } from '../src/lib/salesVehicleLink';
+import { sheetFacts, vinOk, modelYearFromVin, brandFromVin, brandFromLabel, labelCompat, decide, invoiceKey, summarize, reconcile, type Candidate, type SaleRow } from '../src/lib/salesVehicleLink';
 let fails = 0;
 const ok = (cond: boolean, what: string, got?: unknown) => { if (cond) console.log(`✓ ${what}`); else { fails++; console.error(`✗ ${what}${got !== undefined ? ` — obtenu : ${JSON.stringify(got)}` : ''}`); } };
 const notes = (v: string, vin: string | null, fac: string | null) => ['[Tableur NOVEMBRE 2026]', `Véhicule : ${v}`, vin && `VIN (fin) : ${vin}`, 'Ville : NANTES', 'Client : WILAR BV', fac && `Facture : ${fac}`, 'Commission : 1500 €'].filter(Boolean).join('\n');
@@ -58,6 +58,8 @@ d = decide(sale('X2', 'SUZUKI IGNIS', '452', null, { vehicle_id: 'veh-deja' }), 
 ok(d.status === 'deja_relie' && d.vehicle_id === 'veh-deja', 'vehicle_id déjà posé : jamais écrasé');
 d = decide(sale('X3', 'SUZUKI IGNIS', '45Q', null), [{ source: 'fiche', vin: 'JSAMFH91S00263452', vehicle_id: 'v', brand: 'SUZUKI', model: 'IGNIS' }], ctx());
 ok(d.status === 'introuvable', 'fin de VIN qui ne correspond à rien : introuvable');
+const twice = reconcile([decide(sale('YC261', 'YARIS CROSS TRAIL', '015', null), [fiche], ctx()), decide(sale('YC378', 'YARIS CROSS TRAIL', '015', null), [fiche], ctx()), decide(sale('SW740', 'SUZUKI SWIFT*', '544', null), [banque], ctx())]);
+ok(twice[0].status === 'ambigu' && twice[1].status === 'ambigu' && /réclamé par 2 dossiers \(YC261, YC378\)/.test(twice[0].reason ?? '') && twice[2].status === 'relie' && !twice[0].vehicle_id, 'le même VIN réclamé par deux dossiers : les deux deviennent ambigus, le troisième reste relié', twice.map((x) => x.status));
 const s = summarize([d, decide(sale('X2', 'SUZUKI IGNIS', '452', null, { vehicle_id: 'v' }), [], ctx())]);
 ok(s.introuvable === 1 && s.deja_relie === 1, 'résumé chiffré');
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
