@@ -205,7 +205,7 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
   };
   const transmit = async () => {
     const lacks = einvoiceMissing(inv.client, !inv.client.siren && !inv.client.vat_number);
-    if (lacks.length) { onError(`Transmission impossible — ${lacks.join(' ; ')}. La facture étant émise, ajoute l'e-mail dans la fiche contact puis « Régénérer » n'est pas nécessaire : l'e-mail sert seulement à l'adressage électronique.`); return; }
+    if (lacks.length) { onError(`Transmission impossible — ${lacks.join(' ; ')}. Le champ E-mail du client reste modifiable après émission : il sert à l'adressage, pas au contenu de la facture.`); return; }
     if (!confirm(`Transmettre la facture ${inv.number} par la facturation électronique ? Super PDP la convertit en Factur-X, la valide, l'achemine au client (${inv.client.name}) et déclare les données à l'administration. Irréversible.`)) return;
     setBusy('einvoice');
     const r = await requestEinvoice(inv);
@@ -234,8 +234,8 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
     setBusy(null);
     if (e) onError(e); else { onFlash(`Facture ${inv.number} en file d'envoi vers ${mailTo} — le serveur l'envoie dans les 20 s.`); setMailOpen(false); onChange({ ...inv, sent_at: new Date().toISOString() }); }
   };
-  const field = (label: string, value: string | number | null | undefined, onBlur: (v: string) => void, type = 'text', cls = '') => (
-    <label className={`text-xs text-slate-600 ${cls}`}>{label}<input type={type} defaultValue={value ?? ''} disabled={!draft} onBlur={(e) => { if (e.target.value !== String(value ?? '')) onBlur(e.target.value); }} className={`${input} mt-0.5 disabled:bg-slate-50 disabled:text-slate-700`} /></label>
+  const field = (label: string, value: string | number | null | undefined, onBlur: (v: string) => void, type = 'text', cls = '', always = false) => (
+    <label className={`text-xs text-slate-600 ${cls}`}>{label}<input type={type} defaultValue={value ?? ''} disabled={!draft && !always} onBlur={(e) => { if (e.target.value !== String(value ?? '')) onBlur(e.target.value); }} className={`${input} mt-0.5 disabled:bg-slate-50 disabled:text-slate-700`} /></label>
   );
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
@@ -270,7 +270,7 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
           {field('Adresse', inv.client.address, (v) => setClient('address', v))}
           <div className="grid grid-cols-3 gap-2">{field('Code postal', inv.client.postal_code, (v) => setClient('postal_code', v))}{field('Ville', inv.client.city, (v) => setClient('city', v), 'text', 'col-span-2')}</div>
           <div className="grid grid-cols-2 gap-2">{field('Pays', inv.client.country, (v) => setClient('country', v))}{field('SIREN / n° d\'entreprise', inv.client.siren, (v) => setClient('siren', v))}</div>
-          <div className="grid grid-cols-2 gap-2">{field('N° TVA intracommunautaire', inv.client.vat_number, (v) => setClient('vat_number', v))}{field('E-mail', inv.client.email, (v) => setClient('email', v))}</div>
+          <div className="grid grid-cols-2 gap-2">{field('N° TVA intracommunautaire', inv.client.vat_number, (v) => setClient('vat_number', v))}{field('E-mail', inv.client.email, (v) => setClient('email', v), 'text', '', true)}</div>
           {inv.client.vat_number && (
             <div className="flex items-center gap-2 text-xs">
               <button onClick={() => void checkVies()} disabled={vies.pending || !draft} className="flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50">{vies.pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />} Vérifier VIES</button>
