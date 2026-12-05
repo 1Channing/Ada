@@ -11,7 +11,7 @@ const lines = [{ label: 'BMW iX3', qty: 1, unit_ht: 30000, vat_rate: 20 }, { lab
 const base = { number: 'FAC666', issue_date: '2026-12-05', due_date: '2027-01-04', vat_rate: 20, issuer, vehicle, lines, notes: null };
 
 const ic = buildEn16931({ ...base, regime: 'intracom', client: nl, totals: { ht: 30400, vat: 0, ttc: 30400 } }) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-ok(ic.type_code === '380' && ic.currency_code === 'EUR' && ic.number === 'FAC666', 'en-tête : facture 380, EUR, numéro');
+ok(ic.type_code === 380 && ic.currency_code === 'EUR' && ic.number === 'FAC666', 'en-tête : facture 380, EUR, numéro');
 ok(ic.seller.electronic_address.value === '930338116' && ic.seller.electronic_address.scheme === '0225' && ic.seller.vat_identifier === 'FR89930338116', 'vendeur : SIREN en adresse électronique 0225, TVA');
 ok(ic.buyer.electronic_address.scheme === '9944' && ic.buyer.electronic_address.value === 'NL812345678B01' && ic.buyer.postal_address.country_code === 'NL', 'acheteur néerlandais : n° de TVA en adresse électronique (9944), pays NL', ic.buyer);
 ok(ic.vat_break_down[0].vat_category_code === 'K' && ic.vat_break_down[0].vat_exemption_reason_code === 'VATEX-EU-IC' && ic.vat_break_down[0].vat_category_tax_amount === '0.00', 'intracom : catégorie K, VATEX-EU-IC');

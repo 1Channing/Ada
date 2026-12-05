@@ -71,7 +71,7 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
   const out: Record<string, unknown> = {
     number: inv.number,
     issue_date: inv.issue_date,
-    type_code: '380',
+    type_code: 380, // entier dans le schéma Super PDP (facture commerciale, UNTDID 1001)
     currency_code: 'EUR',
     process_control: { business_process_type: 'A1', specification_identifier: 'urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:en16931' },
     ...(inv.due_date ? { payment_due_date: inv.due_date } : {}),
@@ -98,7 +98,6 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
     payment_terms: `Paiement par virement${inv.due_date ? ` avant le ${inv.due_date}` : ''}. Aucun escompte.`,
     ...(i.iban ? { payment_instructions: { payment_means_type_code: '30', payment_means_text: 'Virement', remittance_information: inv.number, credit_transfers: [{ payment_account_identifier: i.iban.replace(/\s/g, ''), payment_account_name: i.name, ...(i.bic ? { payment_service_provider_identifier: i.bic } : {}) }] } } : { payment_instructions: { payment_means_type_code: '30', payment_means_text: 'Virement', remittance_information: inv.number } }),
     notes,
-    invoiced_object_identifiers: v.vin ? [{ scheme: 'VIN', value: v.vin }] : [],
   };
   return out;
 }
