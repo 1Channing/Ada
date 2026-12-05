@@ -8,7 +8,7 @@
  * filigrane au centre de la page, à 6 % d'opacité. Rien n'est calculé ici : la facture arrive figée.
  */
 import jsPDF from 'jspdf';
-import { regimeMentions, FIXED_MENTIONS, REGIME_LABEL, fmtDate, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from './salesInvoices';
+import { regimeMentions, FIXED_MENTIONS, REGIME_LABEL, fmtDate, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceCredit, type InvoiceTotals } from './salesInvoices';
 
 const ENCRE: [number, number, number] = [0x22, 0x34, 0x6e];
 const TEXTE: [number, number, number] = [0x1f, 0x29, 0x37];
@@ -39,6 +39,8 @@ export interface InvoicePdfInput {
   number: string; issue_date: string; due_date: string | null; regime: InvoiceRegime; vat_rate: number;
   issuer: InvoiceIssuer; client: InvoiceClient; vehicle: InvoiceVehicle; lines: InvoiceLine[]; totals: InvoiceTotals; notes: string | null;
   vies?: { checked_at: string | null; valid: boolean | null } | null;
+  /** Avoir : la facture annulée — titre AVOIR, « Net à rembourser », pas d'échéance ni de pénalités. */
+  credits?: InvoiceCredit | null;
 }
 
 export async function buildInvoicePdf(inv: InvoicePdfInput): Promise<Blob> {
@@ -72,10 +74,10 @@ export async function buildInvoicePdf(inv: InvoicePdfInput): Promise<Blob> {
     if (logo) { try { pdf.addImage(logo, 'PNG', M, 14, 12, 12 * 314 / 394); } catch { /* logo illisible */ } }
     font(true, 11, ENCRE); pdf.text('MC EXPORT', M + (logo ? 15 : 0), 21);
     font(false, 7.5, GRIS); pdf.text(safe('Négociant automobile · Export from France'), M + (logo ? 15 : 0), 25);
-    font(false, 20, ENCRE); pdf.text('FACTURE', R, 21, { align: 'right' });
+    font(false, 20, ENCRE); pdf.text(inv.credits ? 'AVOIR' : 'FACTURE', R, 21, { align: 'right' });
     font(true, 10, ENCRE); pdf.text(safe(inv.number), R, 27, { align: 'right' });
     // Les dates sous le numéro, dans l'en-tête : la colonne « Facturé à » reste à elle.
-    font(false, 7.5, GRIS); pdf.text(safe(`Émise le ${fmtDate(inv.issue_date)}${inv.due_date ? `   ·   Échéance le ${fmtDate(inv.due_date)}` : ''}`), R, 32, { align: 'right' });
+    font(false, 7.5, GRIS); pdf.text(safe(inv.credits ? `Émis le ${fmtDate(inv.issue_date)}   ·   annule la facture ${inv.credits.number} du ${fmtDate(inv.credits.issue_date)}` : `Émise le ${fmtDate(inv.issue_date)}${inv.due_date ? `   ·   Échéance le ${fmtDate(inv.due_date)}` : ''}`), R, 32, { align: 'right' });
     rule(36);
     y = 44;
   };
@@ -157,7 +159,7 @@ export async function buildInvoicePdf(inv: InvoicePdfInput): Promise<Blob> {
   const trow = (k: string, val: string, strong = false) => { ensure(7); font(false, strong ? 9 : 8, strong ? TEXTE : GRIS); pdf.text(safe(k), M + X.tot - 40, y, { align: 'right' }); font(strong, strong ? 11 : 8.5, strong ? ENCRE : TEXTE); pdf.text(safe(val), M + X.tot, y, { align: 'right' }); y += strong ? 7 : 5.5; };
   trow('Total HT', eur(tot.ht));
   trow(normal ? `TVA ${inv.vat_rate} %` : 'TVA', normal ? eur(tot.vat) : 'néant');
-  if (normal) trow('Total TTC', eur(tot.ttc), true); else trow('Net à payer', eur(tot.ttc), true);
+  if (inv.credits) trow('Net à rembourser', eur(tot.ttc), true); else if (normal) trow('Total TTC', eur(tot.ttc), true); else trow('Net à payer', eur(tot.ttc), true);
   y += 2;
 
   section('TVA');
@@ -165,8 +167,11 @@ export async function buildInvoicePdf(inv: InvoicePdfInput): Promise<Blob> {
   for (const m of regimeMentions(inv.regime, inv.issuer.vat_number, inv.client.vat_number)) para(m, 7.5, GRIS);
   if (inv.notes?.trim()) { section('Observations'); para(inv.notes.trim(), 8); }
   section('Règlement');
-  if (inv.issuer.iban) para(`Virement sur le compte ${inv.issuer.name} · IBAN ${inv.issuer.iban}${inv.issuer.bic ? ` · BIC ${inv.issuer.bic}` : ''}${inv.due_date ? ` · échéance le ${fmtDate(inv.due_date)}` : ''}`, 8.5, TEXTE, true);
-  for (const m of FIXED_MENTIONS) para(m, 7, GRIS_CLAIR);
+  if (inv.credits) para(`Cet avoir annule la facture ${inv.credits.number} du ${fmtDate(inv.credits.issue_date)}. Le montant déjà réglé est remboursé par virement ou imputé sur une prochaine facture.`, 8.5, TEXTE, true);
+  else {
+    if (inv.issuer.iban) para(`Virement sur le compte ${inv.issuer.name} · IBAN ${inv.issuer.iban}${inv.issuer.bic ? ` · BIC ${inv.issuer.bic}` : ''}${inv.due_date ? ` · échéance le ${fmtDate(inv.due_date)}` : ''}`, 8.5, TEXTE, true);
+    for (const m of FIXED_MENTIONS) para(m, 7, GRIS_CLAIR);
+  }
   footer();
   return pdf.output('blob');
 }

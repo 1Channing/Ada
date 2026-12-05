@@ -6,7 +6,7 @@
  */
 import { supabase } from '../lib/supabase';
 import { ADMIN_BUCKET } from './storageAccess';
-import { invoiceTotals, linesFromDeal, suggestRegime, normVat, dueDateFrom, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from '../lib/salesInvoices';
+import { invoiceTotals, linesFromDeal, suggestRegime, normVat, dueDateFrom, fmtDate, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from '../lib/salesInvoices';
 import { buildInvoicePdf } from '../lib/salesInvoicePdf';
 
 const untyped = supabase as unknown as { from: (t: string) => any; rpc: (f: string, args?: Record<string, unknown>) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -23,6 +23,8 @@ export interface SalesInvoiceRow {
   /** Facturation électronique (Super PDP, 05/12) : demande, id plateforme, dernier statut, erreur, événements, Factur-X. */
   einvoice_requested_at?: string | null; einvoice_id?: number | null; einvoice_status?: string | null; einvoice_sent_at?: string | null; einvoice_error?: string | null;
   einvoice_events?: EinvoiceEvent[]; facturx_path?: string | null; paid_reported_at?: string | null;
+  /** Avoirs (05/12) : nature, facture annulée (sur l'avoir), avoir (sur la facture annulée). */
+  kind?: 'facture' | 'avoir'; credits_invoice_id?: string | null; credit_note_id?: string | null;
 }
 export interface EinvoiceEvent { id?: number; status_code: string; status_text?: string; created_at: string; reason?: string }
 export interface InvoicingConfig { prefix: string; next_number: number; /** Chiffres du numéro, complété de zéros (FAC00000667). */ digits: number; payment_days: number; issuer: InvoiceIssuer }
@@ -35,6 +37,7 @@ const fix = (r: Record<string, unknown>): SalesInvoiceRow => ({
   client: { ...EMPTY_CLIENT, ...((r.client as Partial<InvoiceClient>) ?? {}) },
   vehicle: { ...EMPTY_VEHICLE, ...((r.vehicle as Partial<InvoiceVehicle>) ?? {}) },
   vat_rate: Number(r.vat_rate ?? 20),
+  kind: r.kind === 'avoir' ? 'avoir' : 'facture',
 });
 
 export async function loadInvoicingConfig(): Promise<{ cfg: InvoicingConfig | null; error: string | null }> {
@@ -137,11 +140,49 @@ export async function issueInvoice(inv: SalesInvoiceRow, cfg: InvoicingConfig): 
   } catch (e) { return { row: null, error: `PDF : ${e instanceof Error ? e.message : String(e)}` }; }
   return updateSalesInvoice(inv.id, { ...({ number: num, pdf_path: pdfPath } as unknown as InvoicePatch), status: 'emise', issue_date: issue, due_date: due });
 }
+/** Annuler une facture émise = émettre un AVOIR (numéro suivant de la même séquence, même client, mêmes lignes, même
+ *  régime, PDF « AVOIR » déposé) et marquer la facture annulée avec la trace de son avoir. La facture annulée reste. */
+export async function cancelByCreditNote(inv: SalesInvoiceRow, cfg: InvoicingConfig, userId: string | null): Promise<{ avoir: SalesInvoiceRow | null; error: string | null }> {
+  if (inv.status !== 'emise' && inv.status !== 'payee') return { avoir: null, error: 'Seule une facture émise s\'annule par un avoir.' };
+  if (inv.kind === 'avoir') return { avoir: null, error: 'Un avoir ne s\'annule pas par un avoir.' };
+  if (!inv.number || !inv.issue_date) return { avoir: null, error: 'Facture sans numéro.' };
+  const { data: num, error: e1 } = await untyped.rpc('next_invoice_number');
+  if (e1 || typeof num !== 'string') return { avoir: null, error: e1 ? (missing(e1.message) ? INVOICING_MISSING_MSG : e1.message) : 'numéro non attribué' };
+  const totals = invoiceTotals(inv.lines, inv.regime, inv.vat_rate);
+  const issue = new Date().toISOString().slice(0, 10);
+  const credits = { number: inv.number, issue_date: inv.issue_date };
+  const notes = `Avoir annulant la facture ${inv.number} du ${fmtDate(inv.issue_date)}.`;
+  let pdfPath: string | null = null;
+  try {
+    const blob = await buildInvoicePdf({ number: num, issue_date: issue, due_date: null, regime: inv.regime, vat_rate: inv.vat_rate, issuer: cfg.issuer, client: inv.client, vehicle: inv.vehicle, lines: inv.lines, totals, notes, vies: inv.vies, credits });
+    pdfPath = `factures/${num}.pdf`;
+    const up = await supabase.storage.from(ADMIN_BUCKET).upload(pdfPath, blob, { contentType: 'application/pdf', upsert: true });
+    if (up.error) return { avoir: null, error: `Le numéro ${num} est pris, mais le PDF de l'avoir n'a pas pu être déposé : ${up.error.message}.` };
+  } catch (e) { return { avoir: null, error: `PDF : ${e instanceof Error ? e.message : String(e)}` }; }
+  const { data, error } = await untyped.from('sales_invoices').insert({
+    kind: 'avoir', credits_invoice_id: inv.id, number: num, status: 'emise', transaction_id: inv.transaction_id, client_contact_id: inv.client_contact_id, vehicle_id: inv.vehicle_id,
+    issue_date: issue, due_date: null, regime: inv.regime, vat_rate: inv.vat_rate, lines: inv.lines, total_ht: totals.ht, total_vat: totals.vat, total_ttc: totals.ttc,
+    client: inv.client, vehicle: inv.vehicle, vies: inv.vies, notes, pdf_path: pdfPath, created_by: userId,
+  }).select('*').single();
+  if (error) return { avoir: null, error: /credits_invoice_id|kind/.test(error.message) ? 'Avoirs : colle le SQL du 05/12 (avoirs) dans l\'éditeur Supabase.' : error.message };
+  const avoir = fix(data as Record<string, unknown>);
+  await untyped.from('sales_invoices').update({ status: 'annulee', credit_note_id: avoir.id }).eq('id', inv.id);
+  return { avoir, error: null };
+}
+/** La facture annulée par un avoir (numéro, date) — pour le PDF et la facture électronique de l'avoir. */
+export async function creditedInvoice(avoir: SalesInvoiceRow): Promise<{ number: string; issue_date: string } | null> {
+  if (!avoir.credits_invoice_id) return null;
+  const { data } = await untyped.from('sales_invoices').select('number, issue_date').eq('id', avoir.credits_invoice_id).maybeSingle();
+  const d = data as { number: string | null; issue_date: string | null } | null;
+  return d?.number && d.issue_date ? { number: d.number, issue_date: d.issue_date } : null;
+}
+
 /** Le PDF d'une facture émise, refait à l'identique (même numéro, mêmes données figées). */
 export async function regenerateInvoicePdf(inv: SalesInvoiceRow, cfg: InvoicingConfig): Promise<string | null> {
   if (!inv.number) return 'Pas de numéro.';
   const totals = invoiceTotals(inv.lines, inv.regime, inv.vat_rate);
-  const blob = await buildInvoicePdf({ number: inv.number, issue_date: inv.issue_date ?? '', due_date: inv.due_date, regime: inv.regime, vat_rate: inv.vat_rate, issuer: cfg.issuer, client: inv.client, vehicle: inv.vehicle, lines: inv.lines, totals, notes: inv.notes, vies: inv.vies });
+  const credits = inv.kind === 'avoir' ? await creditedInvoice(inv) : null;
+  const blob = await buildInvoicePdf({ number: inv.number, issue_date: inv.issue_date ?? '', due_date: inv.due_date, regime: inv.regime, vat_rate: inv.vat_rate, issuer: cfg.issuer, client: inv.client, vehicle: inv.vehicle, lines: inv.lines, totals, notes: inv.notes, vies: inv.vies, credits });
   const path = `factures/${inv.number}.pdf`;
   const up = await supabase.storage.from(ADMIN_BUCKET).upload(path, blob, { contentType: 'application/pdf', upsert: true });
   if (up.error) return up.error.message;
@@ -163,8 +204,8 @@ export async function previewInvoicePdf(inv: SalesInvoiceRow, cfg: InvoicingConf
 export async function sendInvoiceToClient(inv: SalesInvoiceRow, to: string, body: string, me: { userId: string; email: string; displayName: string | null }): Promise<string | null> {
   if (!inv.number || !inv.pdf_path) return 'Émets la facture d\'abord.';
   const { error } = await untyped.from('dossier_emails').insert({
-    transaction_id: inv.transaction_id, contact_id: null, batch_id: null, kind: 'facture_vente', to_email: to.trim(), subject: `MC Export – facture ${inv.number}`,
-    body, attachments: [{ path: inv.pdf_path, name: `Facture ${inv.number}.pdf` }], sender_email: me.email, sender_name: me.displayName, sent_by: me.userId,
+    transaction_id: inv.transaction_id, contact_id: null, batch_id: null, kind: 'facture_vente', to_email: to.trim(), subject: `MC Export – ${inv.kind === 'avoir' ? 'avoir' : 'facture'} ${inv.number}`,
+    body, attachments: [{ path: inv.pdf_path, name: `${inv.kind === 'avoir' ? 'Avoir' : 'Facture'} ${inv.number}.pdf` }], sender_email: me.email, sender_name: me.displayName, sent_by: me.userId,
   });
   if (error) return /dossier_emails_rattachement/.test(error.message) ? 'La facture n\'est pas rattachée à un dossier : envoi impossible depuis ADA (télécharge le PDF).' : error.message;
   await untyped.from('sales_invoices').update({ sent_at: new Date().toISOString() }).eq('id', inv.id);

@@ -14,7 +14,7 @@ import { Plus, FileText, Send, Check, X, Settings2, Loader2, ExternalLink, Refre
 import { useAuth } from '../services/auth';
 import {
   listSalesInvoices, listDealsForInvoicing, createDraftFromDeal, updateSalesInvoice, deleteDraftInvoice, issueInvoice, regenerateInvoicePdf, invoicePdfUrl, previewInvoicePdf,
-  sendInvoiceToClient, requestVatCheck, readVatCheck, loadInvoicingConfig, saveInvoicingConfig, requestEinvoice, readSalesInvoice, type SalesInvoiceRow, type InvoicingConfig, type DealPick,
+  sendInvoiceToClient, requestVatCheck, readVatCheck, loadInvoicingConfig, saveInvoicingConfig, requestEinvoice, readSalesInvoice, cancelByCreditNote, creditedInvoice, type SalesInvoiceRow, type InvoicingConfig, type DealPick,
 } from '../services/salesInvoices';
 import { einvoiceLabel, EINVOICE_BAD, einvoiceMissing } from '../lib/salesInvoiceEn16931';
 import { REGIMES, REGIME_LABEL, REGIME_HELP, invoiceTotals, invoiceMissing, fmtEur, fmtDate, dueDateFrom, normVat, formatInvoiceNumber, type InvoiceLine } from '../lib/salesInvoices';
@@ -85,14 +85,14 @@ export function Invoicing() {
             {shown.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">Aucune facture{filter !== 'toutes' ? ' dans cet état' : ' — « Nouvelle facture » part d\'un dossier de vente'}.</td></tr>}
             {shown.map((r) => (
               <tr key={r.id} onClick={() => setOpenId(r.id)} className={`cursor-pointer hover:bg-slate-50 ${openId === r.id ? 'bg-blue-50/60' : ''}`}>
-                <td className="px-3 py-2 font-medium text-slate-900">{r.number ?? <span className="text-slate-400">brouillon</span>}</td>
+                <td className="px-3 py-2 font-medium text-slate-900">{r.number ?? <span className="text-slate-400">brouillon</span>}{r.kind === 'avoir' && <span className="ml-1.5 text-[10px] font-medium rounded-full px-1.5 py-0.5 bg-violet-100 text-violet-800">avoir</span>}</td>
                 <td className="px-3 py-2 text-slate-600">{fmtDate(r.issue_date)}</td>
                 <td className="px-3 py-2 text-slate-800 truncate max-w-[220px]">{r.client.name || '—'}<span className="block text-xs text-slate-400">{r.client.country}</span></td>
                 <td className="px-3 py-2 text-slate-600 truncate max-w-[200px]">{[r.vehicle.brand, r.vehicle.model].filter(Boolean).join(' ')}<span className="block text-xs text-slate-400">{r.vehicle.plate ?? r.vehicle.vin ?? ''}</span></td>
                 <td className="px-3 py-2 text-xs text-slate-600">{REGIME_LABEL[r.regime].split(' (')[0]}</td>
-                <td className="px-3 py-2 text-right font-medium text-slate-900">{fmtEur(r.total_ttc)}</td>
+                <td className="px-3 py-2 text-right font-medium text-slate-900">{r.kind === 'avoir' ? '− ' : ''}{fmtEur(r.total_ttc)}</td>
                 <td className={`px-3 py-2 text-xs ${r.status === 'emise' && r.due_date && r.due_date < new Date().toISOString().slice(0, 10) ? 'text-red-600 font-medium' : 'text-slate-600'}`}>{fmtDate(r.due_date)}</td>
-                <td className="px-3 py-2"><span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STATUS_CLS[r.status]}`}>{STATUS_LABEL[r.status]}</span>{r.sent_at && <span className="block text-[10px] text-slate-400">envoyée {fmtDate(r.sent_at)}</span>}{r.einvoice_id ? <span className={`block text-[10px] ${r.einvoice_status && EINVOICE_BAD.test(r.einvoice_status) ? 'text-red-600' : 'text-emerald-700'}`}>e-facture : {einvoiceLabel(r.einvoice_status)}</span> : r.einvoice_error ? <span className="block text-[10px] text-red-600">e-facture : erreur</span> : r.einvoice_requested_at ? <span className="block text-[10px] text-slate-400">e-facture : en cours…</span> : null}</td>
+                <td className="px-3 py-2"><span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STATUS_CLS[r.status]}`}>{STATUS_LABEL[r.status]}</span>{r.credit_note_id && <span className="block text-[10px] text-slate-500">annulée par un avoir</span>}{r.sent_at && <span className="block text-[10px] text-slate-400">envoyée {fmtDate(r.sent_at)}</span>}{r.einvoice_id ? <span className={`block text-[10px] ${r.einvoice_status && EINVOICE_BAD.test(r.einvoice_status) ? 'text-red-600' : 'text-emerald-700'}`}>e-facture : {einvoiceLabel(r.einvoice_status)}</span> : r.einvoice_error ? <span className="block text-[10px] text-red-600">e-facture : erreur</span> : r.einvoice_requested_at ? <span className="block text-[10px] text-slate-400">e-facture : en cours…</span> : null}</td>
               </tr>
             ))}
           </tbody>
@@ -167,7 +167,7 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
   const [busy, setBusy] = useState<string | null>(null);
   const [vies, setVies] = useState<{ pending: boolean; text: string | null }>({ pending: false, text: null });
   const [mailTo, setMailTo] = useState(inv.client.email ?? '');
-  const [mailBody, setMailBody] = useState(`Bonjour,\n\nVeuillez trouver ci-joint notre facture ${inv.number ?? ''} concernant ${[inv.vehicle.brand, inv.vehicle.model].filter(Boolean).join(' ')}${inv.vehicle.vin ? ` (VIN ${inv.vehicle.vin})` : ''}.\nMontant : ${fmtEur(inv.total_ttc)}, à régler par virement${inv.due_date ? ` avant le ${fmtDate(inv.due_date)}` : ''}.\n\nBien à vous,\n${me.displayName ?? ''}\nMC Export`);
+  const [mailBody, setMailBody] = useState(`Bonjour,\n\nVeuillez trouver ci-joint notre ${inv.kind === 'avoir' ? 'avoir' : 'facture'} ${inv.number ?? ''} concernant ${[inv.vehicle.brand, inv.vehicle.model].filter(Boolean).join(' ')}${inv.vehicle.vin ? ` (VIN ${inv.vehicle.vin})` : ''}.\nMontant : ${fmtEur(inv.total_ttc)}, à régler par virement${inv.due_date ? ` avant le ${fmtDate(inv.due_date)}` : ''}.\n\nBien à vous,\n${me.displayName ?? ''}\nMC Export`);
   const [mailOpen, setMailOpen] = useState(false);
   const totals = invoiceTotals(inv.lines, inv.regime, inv.vat_rate);
   const missing = invoiceMissing({ regime: inv.regime, client: inv.client, vehicle: inv.vehicle, lines: inv.lines, issue_date: inv.issue_date, vies: inv.vies }, cfg.issuer);
@@ -202,6 +202,18 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
     setBusy(null);
     if (r.error) { onError(r.error); return; }
     if (r.row) { onChange(r.row); onFlash(`Facture ${r.row.number} émise, PDF déposé.`); onIssued(); }
+  };
+  const [credited, setCredited] = useState<{ number: string; issue_date: string } | null>(null);
+  useEffect(() => { if (inv.kind === 'avoir') void creditedInvoice(inv).then(setCredited); }, [inv.id, inv.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cancel = async () => {
+    if (!confirm(`Annuler la facture ${inv.number} par un avoir ?\n\nUn avoir ${formatInvoiceNumber(cfg)} du même montant (${fmtEur(totals.ttc)}) sera émis à ${inv.client.name}, PDF déposé, et la facture passera « annulée ». Une facture émise ne s'efface jamais.${inv.einvoice_id ? '\n\nLa facture a été transmise par la facturation électronique : transmets aussi l\'avoir.' : ''}`)) return;
+    setBusy('cancel');
+    const r = await cancelByCreditNote(inv, cfg, me.userId);
+    setBusy(null);
+    if (r.error) { onError(r.error); return; }
+    onChange({ ...inv, status: 'annulee', credit_note_id: r.avoir?.id ?? null });
+    onFlash(`Avoir ${r.avoir?.number} émis, facture ${inv.number} annulée.`);
+    onIssued();
   };
   const transmit = async () => {
     const lacks = einvoiceMissing(inv.client, !inv.client.siren && !inv.client.vat_number);
@@ -240,7 +252,9 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
-        <h3 className="text-base font-semibold text-slate-900">{inv.number ? `Facture ${inv.number}` : 'Brouillon de facture'}</h3>
+        <h3 className="text-base font-semibold text-slate-900">{inv.number ? `${inv.kind === 'avoir' ? 'Avoir' : 'Facture'} ${inv.number}` : 'Brouillon de facture'}</h3>
+        {inv.kind === 'avoir' && credited && <span className="text-xs text-slate-500">annule la facture {credited.number} du {fmtDate(credited.issue_date)}</span>}
+        {inv.credit_note_id && <span className="text-xs text-slate-500">annulée par un avoir</span>}
         <span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STATUS_CLS[inv.status]}`}>{STATUS_LABEL[inv.status]}</span>
         {inv.transaction_id && <a href={`/admin`} className="text-xs text-brand-ocean hover:underline flex items-center gap-1"><ExternalLink className="w-3 h-3" /> dossier de vente</a>}
         <div className="ml-auto flex gap-2 flex-wrap">
@@ -248,8 +262,8 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
           {!draft && inv.number && <button onClick={() => { setBusy('regen'); void regenerateInvoicePdf(inv, cfg).then((e) => { setBusy(null); if (e) onError(e); else onFlash('PDF régénéré.'); }); }} disabled={busy === 'regen'} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50" title="Refaire le PDF à l'identique (même numéro, mêmes données)"><RefreshCw className="w-4 h-4" /> Régénérer</button>}
           {inv.status === 'emise' && <button onClick={() => setMailOpen((o) => !o)} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-brand-ocean bg-white text-brand-ocean hover:bg-blue-50"><Send className="w-4 h-4" /> Envoyer au client</button>}
           {(inv.status === 'emise' || inv.status === 'payee') && inv.number && !inv.einvoice_id && <button onClick={() => void transmit()} disabled={busy === 'einvoice' || (!!inv.einvoice_requested_at && !inv.einvoice_error)} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-violet-300 bg-white text-violet-800 hover:bg-violet-50 disabled:opacity-50" title="Facturation électronique : Factur-X, acheminement au client par la plateforme agréée, e-reporting à l'administration">{busy === 'einvoice' || (inv.einvoice_requested_at && !inv.einvoice_error) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />} {inv.einvoice_error ? 'Réessayer la transmission' : inv.einvoice_requested_at ? 'Transmission en cours…' : 'Transmettre (e-facture)'}</button>}
-          {inv.status === 'emise' && <button onClick={() => { const d = prompt('Date du paiement (AAAA-MM-JJ)', new Date().toISOString().slice(0, 10)); if (d) void save({ status: 'payee', paid_at: new Date(d).toISOString() }); }} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"><Check className="w-4 h-4" /> Payée</button>}
-          {inv.status === 'emise' && <button onClick={() => { if (confirm(`Annuler la facture ${inv.number} ? Elle reste dans la liste, barrée (une facture émise ne s'efface jamais) ; émets un avoir si le client l'a reçue.`)) void save({ status: 'annulee' }); }} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-red-300 bg-white text-red-700 hover:bg-red-50"><X className="w-4 h-4" /> Annuler</button>}
+          {inv.status === 'emise' && inv.kind !== 'avoir' && <button onClick={() => { const d = prompt('Date du paiement (AAAA-MM-JJ)', new Date().toISOString().slice(0, 10)); if (d) void save({ status: 'payee', paid_at: new Date(d).toISOString() }); }} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"><Check className="w-4 h-4" /> Payée</button>}
+          {(inv.status === 'emise' || inv.status === 'payee') && inv.kind !== 'avoir' && <button onClick={() => void cancel()} disabled={busy === 'cancel'} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-50" title="Une facture émise ne s'efface jamais : un avoir du même montant l'annule">{busy === 'cancel' ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />} Annuler par un avoir</button>}
           {draft && <button onClick={() => { if (confirm('Supprimer ce brouillon ?')) void deleteDraftInvoice(inv.id).then((e) => (e ? onError(e) : onDeleted())); }} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-red-50 hover:text-red-700"><Trash2 className="w-4 h-4" /> Supprimer</button>}
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
         </div>

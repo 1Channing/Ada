@@ -14,7 +14,7 @@
  * sinon sans adresse électronique : Super PDP fait alors l'e-reporting B2B international sans acheminement.
  * Pur : testé, sans réseau.
  */
-import { regimeMentions, countryCode, normVat, splitVat, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from './salesInvoices';
+import { regimeMentions, countryCode, normVat, splitVat, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals, type InvoiceCredit } from './salesInvoices';
 
 export const CODED_MENTIONS: Array<{ note: string; subject_code?: string }> = [
   { note: 'Aucun escompte pour paiement anticipé.', subject_code: 'AAB' },
@@ -31,6 +31,8 @@ export interface En16931Input {
   issuer: InvoiceIssuer; client: InvoiceClient; vehicle: InvoiceVehicle; lines: InvoiceLine[]; totals: InvoiceTotals; notes: string | null;
   /** B2C : client particulier (pas de SIREN ni de TVA) — note BAR=B2C pour l'e-reporting. */
   b2c?: boolean;
+  /** Avoir : type 381, référence à la facture annulée (BG-3), montants positifs. */
+  credits?: InvoiceCredit | null;
 }
 
 /** L'adresse électronique de l'acheteur (BT-49) telle qu'elle partira, ou null si rien ne permet de l'établir. */
@@ -91,6 +93,7 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
   const v = inv.vehicle;
   const vehicleNote = [[v.brand, v.model].filter(Boolean).join(' '), v.vin ? `VIN ${v.vin}` : '', v.plate ? `immatriculation ${v.plate}` : '', v.first_registration ? `1re mise en circulation ${v.first_registration}` : '', v.mileage != null ? `${Math.round(v.mileage)} km` : ''].filter(Boolean).join(', ');
   if (vehicleNote) notes.push({ note: `Véhicule : ${vehicleNote}` });
+  if (inv.credits) notes.push({ note: `Avoir annulant la facture ${inv.credits.number} du ${inv.credits.issue_date}.` });
   if (inv.notes?.trim()) notes.push({ note: inv.notes.trim() });
   // Mentions obligatoires codées (XP Z12-012, règle BR-FR-05) : escompte (AAB), pénalités de retard (PMD), indemnité de
   // recouvrement (PMT) ; la réserve de propriété reste une note libre. Les textes sont ceux du PDF (FIXED_MENTIONS).
@@ -99,7 +102,8 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
   const out: Record<string, unknown> = {
     number: inv.number,
     issue_date: inv.issue_date,
-    type_code: 380, // entier dans le schéma Super PDP (facture commerciale, UNTDID 1001)
+    type_code: inv.credits ? 381 : 380, // entier dans le schéma Super PDP (UNTDID 1001 : 380 facture, 381 avoir)
+    ...(inv.credits ? { preceding_invoice_references: [{ reference: inv.credits.number, issue_date: inv.credits.issue_date, preceding_invoice_type_code: 380 }] } : {}),
     currency_code: 'EUR',
     // Profil EN16931 (Comfort) de la Factur-X : identifiant nu, cf. FAQ Super PDP « valeurs acceptées pour le BT-24 ».
     // BT-23 cadre de facturation (XP Z12-012, BR-FR-08) : B1 = facture de biens (le transport est l'accessoire de la vente
@@ -109,7 +113,7 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
     deliver_to_address: { country_code: buyerCc },
     // BT-72 : date de livraison = date de facture (le véhicule part à la facturation) — exigée en intracom (BR-IC-11).
     delivery_information: { delivery_date: inv.issue_date },
-    ...(inv.due_date ? { payment_due_date: inv.due_date } : {}),
+    ...(inv.due_date && !inv.credits ? { payment_due_date: inv.due_date } : {}),
     seller: {
       name: i.name,
       electronic_address: { scheme: '0225', value: sellerSiren },
@@ -130,7 +134,7 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
     lines,
     vat_break_down: [{ vat_category_code: cat.code, vat_category_rate: cat.rate, vat_category_taxable_amount: dec(vatTaxable), vat_category_tax_amount: dec(inv.totals.vat), ...(cat.reason ? { vat_exemption_reason: cat.reason } : {}), ...(cat.reasonCode ? { vat_exemption_reason_code: cat.reasonCode } : {}) }],
     totals: { sum_invoice_lines_amount: dec(inv.totals.ht), total_without_vat: dec(inv.totals.ht), total_vat_amount: { value: dec(inv.totals.vat), currency_code: 'EUR' }, total_with_vat: dec(inv.totals.ttc), paid_amount: '0.00', amount_due_for_payment: dec(inv.totals.ttc) },
-    payment_terms: `Paiement par virement${inv.due_date ? ` avant le ${inv.due_date}` : ''}. Aucun escompte.`,
+    payment_terms: inv.credits ? 'Avoir : montant remboursé par virement ou imputé sur une prochaine facture.' : `Paiement par virement${inv.due_date ? ` avant le ${inv.due_date}` : ''}. Aucun escompte.`,
     ...(i.iban ? { payment_instructions: { payment_means_type_code: '30', payment_means_text: 'Virement', remittance_information: inv.number, credit_transfers: [{ payment_account_identifier: { scheme: 'IBAN', value: i.iban.replace(/\s/g, '') }, payment_account_name: i.name, ...(i.bic ? { payment_service_provider_identifier: i.bic } : {}) }] } } : { payment_instructions: { payment_means_type_code: '30', payment_means_text: 'Virement', remittance_information: inv.number } }),
     notes,
   };

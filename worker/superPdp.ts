@@ -158,7 +158,7 @@ async function selfTest(cfg: Cfg): Promise<void> {
   }
 }
 
-interface Row { id: string; number: string; status: string; issue_date: string; due_date: string | null; regime: InvoiceRegime; vat_rate: number; lines: InvoiceLine[]; client: InvoiceClient; vehicle: InvoiceVehicle; notes: string | null; pdf_path: string | null; einvoice_id: number | null; einvoice_status: string | null; einvoice_events: Array<{ id?: number; status_code: string; status_text?: string; created_at: string; reason?: string }>; paid_at: string | null; total_ttc: number | null }
+interface Row { id: string; kind?: 'facture' | 'avoir'; credits_invoice_id?: string | null; number: string; status: string; issue_date: string; due_date: string | null; regime: InvoiceRegime; vat_rate: number; lines: InvoiceLine[]; client: InvoiceClient; vehicle: InvoiceVehicle; notes: string | null; pdf_path: string | null; einvoice_id: number | null; einvoice_status: string | null; einvoice_events: Array<{ id?: number; status_code: string; status_text?: string; created_at: string; reason?: string }>; paid_at: string | null; total_ttc: number | null }
 
 async function tick(): Promise<void> {
   if (running) return;
@@ -213,7 +213,14 @@ async function transmit(cfg: Cfg, row: Row): Promise<void> {
   const iss = await issuer();
   if (!iss.siren || !iss.vat_number) throw new Error('Réglages de facturation incomplets : SIREN et n° de TVA de MC Export requis');
   const rule = processingRule(row.client);
-  const en = buildEn16931({ number: row.number, issue_date: row.issue_date, due_date: row.due_date, regime: row.regime, vat_rate: Number(row.vat_rate), issuer: iss, client: row.client, vehicle: row.vehicle, lines: row.lines, totals: invoiceTotals(row.lines, row.regime, Number(row.vat_rate)), notes: row.notes, b2c: rule === 'B2C' });
+  let credits: { number: string; issue_date: string } | null = null;
+  if (row.kind === 'avoir' && row.credits_invoice_id) {
+    const { data: orig } = await db.from('sales_invoices').select('number, issue_date').eq('id', row.credits_invoice_id).maybeSingle();
+    const o = orig as { number: string | null; issue_date: string | null } | null;
+    if (!o?.number || !o.issue_date) throw new Error('avoir : facture annulée introuvable');
+    credits = { number: o.number, issue_date: o.issue_date };
+  }
+  const en = buildEn16931({ credits, number: row.number, issue_date: row.issue_date, due_date: row.due_date, regime: row.regime, vat_rate: Number(row.vat_rate), issuer: iss, client: row.client, vehicle: row.vehicle, lines: row.lines, totals: invoiceTotals(row.lines, row.regime, Number(row.vat_rate)), notes: row.notes, b2c: rule === 'B2C' });
   // 1. Notre PDF → Factur-X (Super PDP y embarque le XML CII).
   const dl = await db.storage.from(BUCKET).download(row.pdf_path);
   if (dl.error || !dl.data) throw new Error(`PDF introuvable dans le storage : ${row.pdf_path}`);
@@ -257,7 +264,7 @@ async function transmit(cfg: Cfg, row: Row): Promise<void> {
     const ids = Array.isArray(cur.sandbox_invoices) ? (cur.sandbox_invoices as string[]) : [];
     await db.from('app_config').upsert({ key: 'superpdp', value: { ...cur, sandbox_invoices: [...new Set([...ids, row.id])] }, updated_at: new Date().toISOString() }, { onConflict: 'key' });
   }
-  console.warn(`[SUPERPDP] ${row.number} transmise (${cfg.mode}, ${inv.processing_rule ?? rule}) — id ${inv.id}, ${events.length} événement(s)`);
+  console.warn(`[SUPERPDP] ${row.kind === 'avoir' ? 'avoir ' : ''}${row.number} transmis(e) (${cfg.mode}, ${inv.processing_rule ?? rule}) — id ${inv.id}, ${events.length} événement(s)`);
 }
 
 /** Les événements depuis le dernier curseur, rangés sur les factures ADA concernées. */

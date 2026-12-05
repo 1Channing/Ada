@@ -55,6 +55,8 @@ export interface InvoiceVehicle { brand: string; model: string; vin: string | nu
 export interface InvoiceIssuer { name: string; address: string; postal_code: string; city: string; country: string; siren: string; vat_number: string; rcs: string; capital: string; email: string; phone: string; iban: string; bic: string }
 
 export interface InvoiceTotals { ht: number; vat: number; ttc: number }
+/** Sur un avoir : la facture qu'il annule. */
+export interface InvoiceCredit { number: string; issue_date: string }
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Totaux : hors régime « normale », aucune TVA sur la facture (marge, intracom, export) — le TTC est le HT. */
