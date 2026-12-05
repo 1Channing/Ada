@@ -103,7 +103,9 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
     number: inv.number,
     issue_date: inv.issue_date,
     type_code: inv.credits ? 381 : 380, // entier dans le schéma Super PDP (UNTDID 1001 : 380 facture, 381 avoir)
-    ...(inv.credits ? { preceding_invoice_references: [{ reference: inv.credits.number, issue_date: inv.credits.issue_date, preceding_invoice_type_code: 380 }] } : {}),
+    // Référence à la facture annulée (BG-3) : numéro et date seulement — le code de type (TypeCode) n'est pas admis dans le
+    // profil EN16931 de la Factur-X (« ram:TypeCode not used in the given context », avoir FAC00000668).
+    ...(inv.credits ? { preceding_invoice_references: [{ reference: inv.credits.number, issue_date: inv.credits.issue_date }] } : {}),
     currency_code: 'EUR',
     // Profil EN16931 (Comfort) de la Factur-X : identifiant nu, cf. FAQ Super PDP « valeurs acceptées pour le BT-24 ».
     // BT-23 cadre de facturation (XP Z12-012, BR-FR-08) : B1 = facture de biens (le transport est l'accessoire de la vente
