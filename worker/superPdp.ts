@@ -122,7 +122,7 @@ async function convertAndValidate(cfg: Cfg, en: unknown, to: 'cii' | 'factur-x' 
     // Extraits du CII (comptes bancaires, taxes de ligne) : on redemande le XML quand la cible était le PDF.
     let xml = to === 'cii' ? file.toString('utf8') : '';
     if (!xml) { const c2 = await api(cfg, '/v1.beta/invoices/convert?from=en16931&to=cii', { method: 'POST', body: JSON.stringify(en), headers: { 'content-type': 'application/json', accept: 'application/xml' } }); if (c2.ok) xml = await c2.text(); }
-    const excerpt = (xml.match(/<ram:SpecifiedTradeSettlementPaymentMeans>[\s\S]*?<\/ram:SpecifiedTradeSettlementPaymentMeans>/g) ?? []).concat(xml.match(/<ram:ApplicableTradeTax>[\s\S]*?<\/ram:ApplicableTradeTax>/g)?.slice(0, 2) ?? []).join('\n').replace(/\s*\n\s*/g, '').slice(0, 1500);
+    const excerpt = (xml.match(/<[\w:]*SpecifiedTradeSettlementPaymentMeans[^>]*>[\s\S]*?<\/[\w:]*SpecifiedTradeSettlementPaymentMeans>/g) ?? []).concat(xml.match(/<[\w:]*ApplicableTradeTax[^>]*>[\s\S]*?<\/[\w:]*ApplicableTradeTax>/g)?.slice(0, 2) ?? []).join('\n').replace(/\s*\n\s*/g, '').slice(0, 1500) || xml.slice(0, 400);
     const vf = new FormData();
     vf.append('file', new Blob([file], { type: to === 'cii' ? 'application/xml' : 'application/pdf' }), to === 'cii' ? 'lab.xml' : 'lab.pdf');
     const val = await api(cfg, '/v1.beta/validation_reports', { method: 'POST', body: vf });
