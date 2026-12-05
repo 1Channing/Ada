@@ -73,7 +73,10 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
     issue_date: inv.issue_date,
     type_code: 380, // entier dans le schéma Super PDP (facture commerciale, UNTDID 1001)
     currency_code: 'EUR',
-    process_control: { business_process_type: 'A1', specification_identifier: 'urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:en16931' },
+    // Profil EN16931 (Comfort) de la Factur-X : identifiant nu, cf. FAQ Super PDP « valeurs acceptées pour le BT-24 ».
+    process_control: { business_process_type: 'A1', specification_identifier: 'urn:cen.eu:en16931:2017' },
+    // BT-80 : pays de livraison — le bloc livraison du CII ne doit pas rester vide (règle PEPPOL-EN16931-R008, FAQ Super PDP).
+    deliver_to_address: { country_code: buyerCc },
     ...(inv.due_date ? { payment_due_date: inv.due_date } : {}),
     seller: {
       name: i.name,
