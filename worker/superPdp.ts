@@ -69,9 +69,42 @@ export function startSuperPdp(): void {
       if (!res.ok) { console.warn(`[SUPERPDP] identifiants ${cfg.mode} refusés (http ${res.status}) : ${await errText(res)}`); return; }
       const c = (await res.json()) as { formal_name?: string; trade_name?: string; number?: string; env?: string };
       console.warn(`[SUPERPDP] connecté en ${cfg.mode} : ${c.formal_name ?? c.trade_name ?? '?'} (${c.number ?? '?'}, environnement ${c.env ?? '?'})`);
+      if (cfg.mode === 'sandbox') await selfTest(cfg);
     }).catch((e) => console.warn(`[SUPERPDP] connexion impossible : ${e instanceof Error ? e.message : String(e)}`));
   }
   setInterval(() => void tick(), POLL_MS);
+}
+
+/** Autotest (bac à sable) : une facture fictive par régime de TVA, convertie en CII puis passée aux schematrons — la preuve
+ *  que notre modèle EN16931 est accepté avant toute vraie facture. Résultat dans les logs. */
+async function selfTest(cfg: Cfg): Promise<void> {
+  const iss = await issuer();
+  const seller: InvoiceIssuer = { ...iss, name: iss.name || 'MC EXPORT SAS', address: iss.address || '88bis avenue Jean Boutton', postal_code: iss.postal_code || '49130', city: iss.city || 'Les Ponts-de-Cé', siren: iss.siren || '930338116', vat_number: iss.vat_number || 'FR89930338116', rcs: iss.rcs || 'RCS Angers 930 338 116', iban: iss.iban || 'FR7630001007941234567890185', bic: iss.bic || 'BDFEFRPP' };
+  const vehicle: InvoiceVehicle = { brand: 'BMW', model: 'iX3', vin: 'WBY11AA050CX12345', plate: 'GH-123-JK', first_registration: '2023-03-15', mileage: 25000 };
+  const lines: InvoiceLine[] = [{ label: 'BMW iX3 — VIN WBY11AA050CX12345', qty: 1, unit_ht: 30000, vat_rate: 20 }, { label: 'Transport', qty: 1, unit_ht: 400, vat_rate: 20 }];
+  const cases: Array<{ regime: InvoiceRegime; client: InvoiceClient; b2c?: boolean }> = [
+    { regime: 'normale', client: { name: 'Garage Dupont SARL', address: '1 rue de la Paix', postal_code: '75002', city: 'Paris', country: 'France', vat_number: 'FR12345678901', siren: '123456789', email: null } },
+    { regime: 'intracom', client: { name: 'Van Boven Emmen B.V.', address: 'Phileas Foggstraat 1', postal_code: '7825 AJ', city: 'Emmen', country: 'Pays-Bas', vat_number: 'NL812345678B01', siren: null, email: null } },
+    { regime: 'export', client: { name: 'Auto Müller AG', address: 'Bahnhofstrasse 1', postal_code: '8001', city: 'Zürich', country: 'Suisse', vat_number: null, siren: null, email: null } },
+    { regime: 'marge', client: { name: 'M. Martin', address: '2 rue des Lilas', postal_code: '44000', city: 'Nantes', country: 'France', vat_number: null, siren: null, email: null }, b2c: true },
+  ];
+  for (const c of cases) {
+    try {
+      const en = buildEn16931({ number: `TEST-${c.regime.toUpperCase()}`, issue_date: new Date().toISOString().slice(0, 10), due_date: null, regime: c.regime, vat_rate: 20, issuer: seller, client: c.client, vehicle, lines, totals: invoiceTotals(lines, c.regime, 20), notes: null, b2c: c.b2c });
+      const conv = await api(cfg, '/v1.beta/invoices/convert?from=en16931&to=cii', { method: 'POST', body: JSON.stringify(en), headers: { 'content-type': 'application/json', accept: 'application/xml' } });
+      if (!conv.ok) { console.warn(`[SUPERPDP] autotest ${c.regime} : conversion refusée (http ${conv.status}) : ${await errText(conv)}`); continue; }
+      const xml = await conv.text();
+      const vf = new FormData();
+      vf.append('file', new Blob([xml], { type: 'application/xml' }), `${c.regime}.xml`);
+      const val = await api(cfg, '/v1.beta/validation_reports', { method: 'POST', body: vf });
+      if (!val.ok) { console.warn(`[SUPERPDP] autotest ${c.regime} : validation impossible (http ${val.status}) : ${await errText(val)}`); continue; }
+      const rep = (await val.json()) as { data: Array<{ is_valid: boolean; conformance_level?: string; error?: string; subreports?: Array<{ validator: string; checks_count: number; failures: Array<{ message?: string; text?: string; id?: string; test?: string }> }> }> };
+      const r0 = rep.data?.[0];
+      const fails = (r0?.subreports ?? []).flatMap((sr) => sr.failures.map((f) => `${f.id ?? ''} ${f.message ?? f.text ?? f.test ?? ''}`.trim())).filter(Boolean);
+      const checks = (r0?.subreports ?? []).reduce((n, sr) => n + (sr.checks_count ?? 0), 0);
+      console.warn(`[SUPERPDP] autotest ${c.regime} : ${r0?.is_valid ? `VALIDE (${checks} contrôles, ${r0.conformance_level ?? ''})` : `INVALIDE — ${(fails.length ? fails : [r0?.error ?? 'raison inconnue']).slice(0, 5).join(' | ')}`}`.slice(0, 1500));
+    } catch (e) { console.warn(`[SUPERPDP] autotest ${c.regime} : ${e instanceof Error ? e.message : String(e)}`); }
+  }
 }
 
 interface Row { id: string; number: string; status: string; issue_date: string; due_date: string | null; regime: InvoiceRegime; vat_rate: number; lines: InvoiceLine[]; client: InvoiceClient; vehicle: InvoiceVehicle; notes: string | null; pdf_path: string | null; einvoice_id: number | null; einvoice_status: string | null; einvoice_events: Array<{ id?: number; status_code: string; status_text?: string; created_at: string; reason?: string }>; paid_at: string | null; total_ttc: number | null }
@@ -81,6 +114,7 @@ async function tick(): Promise<void> {
   running = true;
   try {
     const cfg = superPdpConfig();
+    if (cfg?.mode === 'production') await resetSandboxTransmissions();
     const { data, error } = await db.from('sales_invoices').select('*').not('einvoice_requested_at', 'is', null).is('einvoice_id', null).is('einvoice_error', null).order('einvoice_requested_at').limit(3);
     if (error) { if (!/does not exist|schema cache/i.test(error.message)) console.warn(`[SUPERPDP] file illisible : ${error.message}`); return; }
     for (const row of (data ?? []) as Row[]) {
@@ -94,6 +128,18 @@ async function tick(): Promise<void> {
     }
     if (cfg) { await syncEvents(cfg); await reportPaid(cfg); }
   } finally { running = false; }
+}
+
+/** Passage en production : les factures transmises en bac à sable redeviennent « non transmises » (une seule fois). */
+async function resetSandboxTransmissions(): Promise<void> {
+  const { data: c } = await db.from('app_config').select('value').eq('key', 'superpdp').maybeSingle();
+  const cur = ((c as { value?: Record<string, unknown> } | null)?.value ?? {}) as Record<string, unknown>;
+  const ids = Array.isArray(cur.sandbox_invoices) ? (cur.sandbox_invoices as string[]) : [];
+  if (!ids.length) return;
+  const { error } = await db.from('sales_invoices').update({ einvoice_requested_at: null, einvoice_id: null, einvoice_status: null, einvoice_sent_at: null, einvoice_error: null, einvoice_events: [], facturx_path: null, paid_reported_at: null }).in('id', ids);
+  if (error) { console.warn(`[SUPERPDP] remise à zéro des essais bac à sable impossible : ${error.message}`); return; }
+  await db.from('app_config').upsert({ key: 'superpdp', value: { ...cur, sandbox_invoices: [], events_cursor: 0, mode: 'production' }, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  console.warn(`[SUPERPDP] passage en production : ${ids.length} transmission(s) d'essai (bac à sable) remise(s) à zéro — à retransmettre pour de vrai`);
 }
 
 async function issuer(): Promise<InvoiceIssuer> {
@@ -152,6 +198,13 @@ async function transmit(cfg: Cfg, row: Row): Promise<void> {
   const events = (inv.events ?? []).map((e) => ({ id: e.id, status_code: e.status_code, status_text: e.status_text, created_at: e.created_at, reason: e.data?.reason }));
   const last = events.length ? events[events.length - 1].status_code : 'api:uploaded';
   await db.from('sales_invoices').update({ einvoice_id: inv.id, einvoice_status: last, einvoice_sent_at: new Date().toISOString(), einvoice_events: events, einvoice_error: null }).eq('id', row.id);
+  if (cfg.mode === 'sandbox') {
+    // Une transmission bac à sable n'est pas une vraie transmission : notée pour être remise à zéro au passage en production.
+    const { data: c } = await db.from('app_config').select('value').eq('key', 'superpdp').maybeSingle();
+    const cur = ((c as { value?: Record<string, unknown> } | null)?.value ?? {}) as Record<string, unknown>;
+    const ids = Array.isArray(cur.sandbox_invoices) ? (cur.sandbox_invoices as string[]) : [];
+    await db.from('app_config').upsert({ key: 'superpdp', value: { ...cur, sandbox_invoices: [...new Set([...ids, row.id])] }, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  }
   console.warn(`[SUPERPDP] ${row.number} transmise (${cfg.mode}, ${inv.processing_rule ?? rule}) — id ${inv.id}, ${events.length} événement(s)`);
 }
 
