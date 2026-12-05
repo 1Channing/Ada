@@ -6,7 +6,7 @@
  */
 import { supabase } from '../lib/supabase';
 import { ADMIN_BUCKET } from './storageAccess';
-import { invoiceTotals, linesFromDeal, suggestRegime, normVat, dueDateFrom, fmtDate, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from '../lib/salesInvoices';
+import { invoiceTotals, linesFromDeal, suggestRegime, normVat, dueDateFrom, type InvoiceRegime, type InvoiceLine, type InvoiceClient, type InvoiceVehicle, type InvoiceIssuer, type InvoiceTotals } from '../lib/salesInvoices';
 import { buildInvoicePdf } from '../lib/salesInvoicePdf';
 
 const untyped = supabase as unknown as { from: (t: string) => any; rpc: (f: string, args?: Record<string, unknown>) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -151,7 +151,7 @@ export async function cancelByCreditNote(inv: SalesInvoiceRow, cfg: InvoicingCon
   const totals = invoiceTotals(inv.lines, inv.regime, inv.vat_rate);
   const issue = new Date().toISOString().slice(0, 10);
   const credits = { number: inv.number, issue_date: inv.issue_date };
-  const notes = `Avoir annulant la facture ${inv.number} du ${fmtDate(inv.issue_date)}.`;
+  const notes: string | null = null; // l'en-tête et le règlement du PDF disent déjà quelle facture l'avoir annule
   let pdfPath: string | null = null;
   try {
     const blob = await buildInvoicePdf({ number: num, issue_date: issue, due_date: null, regime: inv.regime, vat_rate: inv.vat_rate, issuer: cfg.issuer, client: inv.client, vehicle: inv.vehicle, lines: inv.lines, totals, notes, vies: inv.vies, credits });
