@@ -78,7 +78,9 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
       net_amount: dec(net),
       price_details: { item_net_price: dec(Number(l.unit_ht)), item_price_base_quantity: '1.00', quantity_unit_code: 'C62' },
       item_information: { name: l.label.slice(0, 200), ...(idx === 0 && inv.vehicle.vin ? { seller_identifier: inv.vehicle.vin } : {}) },
-      vat_information: { invoiced_item_vat_category_code: cat.code, invoiced_item_vat_rate: dec(rate), ...(cat.reason ? { exemption_reason: cat.reason } : {}), ...(cat.reasonCode ? { exemption_reason_code: cat.reasonCode } : {}) },
+      // Pas de motif d'exonération sur la ligne : c'est une extension française, refusée par le profil EN16931 de la
+      // Factur-X (« ExemptionReason not used in the given context ») ; le motif est porté par la ventilation de TVA.
+      vat_information: { invoiced_item_vat_category_code: cat.code, invoiced_item_vat_rate: dec(rate) },
     };
   });
   const notes: Array<{ note: string; subject_code?: string }> = [];

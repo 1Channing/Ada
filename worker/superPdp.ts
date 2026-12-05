@@ -84,25 +84,54 @@ async function lab(cfg: Cfg): Promise<void> {
   const todo = Object.entries(v.invoices ?? {});
   if (!todo.length) return;
   const results: Record<string, unknown> = { ...(v.results ?? {}) };
-  for (const [name, en] of todo) results[name] = await convertAndValidate(cfg, en);
-  await db.from('app_config').update({ value: { invoices: {}, results }, updated_at: new Date().toISOString() }).eq('key', 'superpdp_lab');
+  const to = (v as { to?: string }).to === 'factur-x' ? 'factur-x' : 'cii';
+  for (const [name, en] of todo) results[name] = await convertAndValidate(cfg, en, to);
+  await db.from('app_config').update({ value: { invoices: {}, to, results }, updated_at: new Date().toISOString() }).eq('key', 'superpdp_lab');
   console.warn(`[SUPERPDP] laboratoire : ${todo.map(([n]) => `${n} → ${String((results[n] as { verdict?: string })?.verdict ?? '?').slice(0, 60)}`).join(' ; ')}`.slice(0, 1500));
 }
-async function convertAndValidate(cfg: Cfg, en: unknown): Promise<{ verdict: string; detail: string; at: string }> {
+/** Un PDF d'une page, écrit à la main, pour les essais Factur-X du bac à sable (le vrai PDF vient du front). */
+function tinyPdf(text: string): Buffer {
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${`BT /F1 18 Tf 50 780 Td (${text}) Tj ET`.length} >>\nstream\nBT /F1 18 Tf 50 780 Td (${text}) Tj ET\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let out = '%PDF-1.4\n'; const offs: number[] = [];
+  objs.forEach((o, i) => { offs.push(Buffer.byteLength(out)); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = Buffer.byteLength(out);
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n `).join('\n')}\ntrailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+const stripXPaths = (m: string): string => m.replace(/ at \/\*:CrossIndustryInvoice[^\n]*/g, '').replace(/\s*\n\s*/g, '\n');
+/** Conversion (CII ou Factur-X, selon le validateur à éprouver) puis rapport de validation ; extraits du CII pour voir ce que Super PDP génère. */
+async function convertAndValidate(cfg: Cfg, en: unknown, to: 'cii' | 'factur-x' = 'cii'): Promise<{ verdict: string; detail: string; at: string; xml?: string }> {
   const at = new Date().toISOString();
   try {
-    const conv = await api(cfg, '/v1.beta/invoices/convert?from=en16931&to=cii', { method: 'POST', body: JSON.stringify(en), headers: { 'content-type': 'application/json', accept: 'application/xml' } });
-    if (!conv.ok) return { verdict: `conversion refusée (http ${conv.status})`, detail: (await errText(conv)).replace(/ at \/\*:CrossIndustryInvoice[^\n]*/g, '').slice(0, 4000), at };
-    const xml = await conv.text();
+    let body: BodyInit; let headers: Record<string, string>;
+    if (to === 'factur-x') {
+      const fd = new FormData();
+      fd.append('invoice', new Blob([JSON.stringify(en)], { type: 'application/json' }), 'invoice.json');
+      fd.append('pdf', new Blob([tinyPdf('Autotest ADA')], { type: 'application/pdf' }), 'autotest.pdf');
+      body = fd; headers = { accept: 'application/pdf' };
+    } else { body = JSON.stringify(en); headers = { 'content-type': 'application/json', accept: 'application/xml' }; }
+    const conv = await api(cfg, `/v1.beta/invoices/convert?from=en16931&to=${to}`, { method: 'POST', body, headers });
+    if (!conv.ok) return { verdict: `conversion ${to} refusée (http ${conv.status})`, detail: stripXPaths(await errText(conv)).slice(0, 4000), at };
+    const file = Buffer.from(await conv.arrayBuffer());
+    // Extraits du CII (comptes bancaires, taxes de ligne) : on redemande le XML quand la cible était le PDF.
+    let xml = to === 'cii' ? file.toString('utf8') : '';
+    if (!xml) { const c2 = await api(cfg, '/v1.beta/invoices/convert?from=en16931&to=cii', { method: 'POST', body: JSON.stringify(en), headers: { 'content-type': 'application/json', accept: 'application/xml' } }); if (c2.ok) xml = await c2.text(); }
+    const excerpt = (xml.match(/<ram:SpecifiedTradeSettlementPaymentMeans>[\s\S]*?<\/ram:SpecifiedTradeSettlementPaymentMeans>/g) ?? []).concat(xml.match(/<ram:ApplicableTradeTax>[\s\S]*?<\/ram:ApplicableTradeTax>/g)?.slice(0, 2) ?? []).join('\n').replace(/\s*\n\s*/g, '').slice(0, 1500);
     const vf = new FormData();
-    vf.append('file', new Blob([xml], { type: 'application/xml' }), 'lab.xml');
+    vf.append('file', new Blob([file], { type: to === 'cii' ? 'application/xml' : 'application/pdf' }), to === 'cii' ? 'lab.xml' : 'lab.pdf');
     const val = await api(cfg, '/v1.beta/validation_reports', { method: 'POST', body: vf });
     if (!val.ok) return { verdict: `validation impossible (http ${val.status})`, detail: await errText(val), at };
     const rep = (await val.json()) as { data: Array<{ is_valid: boolean; conformance_level?: string; error?: string; subreports?: Array<{ validator: string; checks_count: number; failures: Array<{ message?: string; text?: string; id?: string; test?: string }> }> }> };
     const r0 = rep.data?.[0];
     const fails = (r0?.subreports ?? []).flatMap((sr) => sr.failures.map((f) => `${f.id ?? ''} ${f.message ?? f.text ?? f.test ?? ''}`.trim())).filter(Boolean);
     const checks = (r0?.subreports ?? []).reduce((n, sr) => n + (sr.checks_count ?? 0), 0);
-    return { verdict: r0?.is_valid ? `VALIDE (${checks} contrôles, ${r0.conformance_level ?? ''})` : 'INVALIDE', detail: fails.join('\n').slice(0, 4000) || (r0?.error ?? ''), at };
+    return { verdict: r0?.is_valid ? `VALIDE (${checks} contrôles, ${r0.conformance_level ?? ''})` : 'INVALIDE', detail: stripXPaths(fails.join('\n')).slice(0, 4000) || (r0?.error ?? ''), at, xml: excerpt };
   } catch (e) { return { verdict: 'erreur', detail: e instanceof Error ? e.message : String(e), at }; }
 }
 
@@ -122,18 +151,9 @@ async function selfTest(cfg: Cfg): Promise<void> {
   for (const c of cases) {
     try {
       const en = buildEn16931({ number: `TEST-${c.regime.toUpperCase()}`, issue_date: new Date().toISOString().slice(0, 10), due_date: null, regime: c.regime, vat_rate: 20, issuer: seller, client: c.client, vehicle, lines, totals: invoiceTotals(lines, c.regime, 20), notes: null, b2c: c.b2c });
-      const conv = await api(cfg, '/v1.beta/invoices/convert?from=en16931&to=cii', { method: 'POST', body: JSON.stringify(en), headers: { 'content-type': 'application/json', accept: 'application/xml' } });
-      if (!conv.ok) { console.warn(`[SUPERPDP] autotest ${c.regime} : conversion refusée (http ${conv.status}) : ${(await errText(conv)).replace(/ at \/\*:CrossIndustryInvoice[^\n]*/g, '')}`.slice(0, 2500)); continue; }
-      const xml = await conv.text();
-      const vf = new FormData();
-      vf.append('file', new Blob([xml], { type: 'application/xml' }), `${c.regime}.xml`);
-      const val = await api(cfg, '/v1.beta/validation_reports', { method: 'POST', body: vf });
-      if (!val.ok) { console.warn(`[SUPERPDP] autotest ${c.regime} : validation impossible (http ${val.status}) : ${await errText(val)}`); continue; }
-      const rep = (await val.json()) as { data: Array<{ is_valid: boolean; conformance_level?: string; error?: string; subreports?: Array<{ validator: string; checks_count: number; failures: Array<{ message?: string; text?: string; id?: string; test?: string }> }> }> };
-      const r0 = rep.data?.[0];
-      const fails = (r0?.subreports ?? []).flatMap((sr) => sr.failures.map((f) => `${f.id ?? ''} ${f.message ?? f.text ?? f.test ?? ''}`.trim())).filter(Boolean);
-      const checks = (r0?.subreports ?? []).reduce((n, sr) => n + (sr.checks_count ?? 0), 0);
-      console.warn(`[SUPERPDP] autotest ${c.regime} : ${r0?.is_valid ? `VALIDE (${checks} contrôles, ${r0.conformance_level ?? ''})` : `INVALIDE — ${(fails.length ? fails : [r0?.error ?? 'raison inconnue']).slice(0, 5).join(' | ')}`}`.slice(0, 1500));
+      // Par le validateur Factur-X (PDF), celui de la vraie transmission — plus strict que celui du CII seul.
+      const r = await convertAndValidate(cfg, en, 'factur-x');
+      console.warn(`[SUPERPDP] autotest ${c.regime} (Factur-X) : ${r.verdict}${/VALIDE/.test(r.verdict) ? '' : ` — ${r.detail}`}`.slice(0, 1500));
     } catch (e) { console.warn(`[SUPERPDP] autotest ${c.regime} : ${e instanceof Error ? e.message : String(e)}`); }
   }
 }
@@ -202,7 +222,7 @@ async function transmit(cfg: Cfg, row: Row): Promise<void> {
   form.append('invoice', new Blob([JSON.stringify(en)], { type: 'application/json' }), 'invoice.json');
   form.append('pdf', pdf, `${row.number}.pdf`);
   const conv = await api(cfg, '/v1.beta/invoices/convert?from=en16931&to=factur-x', { method: 'POST', body: form, headers: { accept: 'application/pdf' } });
-  if (!conv.ok) throw new Error(`conversion Factur-X refusée (http ${conv.status}) : ${await errText(conv)}`);
+  if (!conv.ok) throw new Error(`conversion Factur-X refusée (http ${conv.status}) : ${stripXPaths(await errText(conv))}`);
   const facturx = Buffer.from(await conv.arrayBuffer());
   if (facturx.length < 1000) throw new Error('conversion Factur-X : fichier vide');
   const fxPath = `factures/${row.number}.facturx.pdf`;
