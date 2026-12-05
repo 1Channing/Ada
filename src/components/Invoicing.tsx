@@ -6,14 +6,17 @@
  * suggéré et expliqué, lignes, dates, VIES pour l'intracommunautaire, la liste de ce qui manque —, puis s'ÉMET :
  * numéro FACnnn posé par la base, PDF à la charte déposé, données figées. Ensuite : voir le PDF, l'envoyer au client
  * depuis le dossier, marquer payée, annuler (jamais effacer). Réglages de l'émetteur dans le panneau du haut.
+ * Facturation électronique (05/12) : « Transmettre » confie la facture à Super PDP (Factur-X, acheminement au client,
+ * e-reporting) ; le statut du cycle de vie et les événements s'affichent sur la facture ; « Payée » remonte l'encaissement.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { Plus, FileText, Send, Check, X, Settings2, Loader2, ExternalLink, RefreshCw, Trash2, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, FileText, Send, Check, X, Settings2, Loader2, ExternalLink, RefreshCw, Trash2, ShieldCheck, AlertTriangle, Zap } from 'lucide-react';
 import { useAuth } from '../services/auth';
 import {
   listSalesInvoices, listDealsForInvoicing, createDraftFromDeal, updateSalesInvoice, deleteDraftInvoice, issueInvoice, regenerateInvoicePdf, invoicePdfUrl, previewInvoicePdf,
-  sendInvoiceToClient, requestVatCheck, readVatCheck, loadInvoicingConfig, saveInvoicingConfig, type SalesInvoiceRow, type InvoicingConfig, type DealPick,
+  sendInvoiceToClient, requestVatCheck, readVatCheck, loadInvoicingConfig, saveInvoicingConfig, requestEinvoice, readSalesInvoice, type SalesInvoiceRow, type InvoicingConfig, type DealPick,
 } from '../services/salesInvoices';
+import { einvoiceLabel, EINVOICE_BAD } from '../lib/salesInvoiceEn16931';
 import { REGIMES, REGIME_LABEL, REGIME_HELP, invoiceTotals, invoiceMissing, fmtEur, fmtDate, dueDateFrom, normVat, type InvoiceLine } from '../lib/salesInvoices';
 
 const STATUS_LABEL: Record<SalesInvoiceRow['status'], string> = { brouillon: 'Brouillon', emise: 'Émise', payee: 'Payée', annulee: 'Annulée' };
@@ -89,7 +92,7 @@ export function Invoicing() {
                 <td className="px-3 py-2 text-xs text-slate-600">{REGIME_LABEL[r.regime].split(' (')[0]}</td>
                 <td className="px-3 py-2 text-right font-medium text-slate-900">{fmtEur(r.total_ttc)}</td>
                 <td className={`px-3 py-2 text-xs ${r.status === 'emise' && r.due_date && r.due_date < new Date().toISOString().slice(0, 10) ? 'text-red-600 font-medium' : 'text-slate-600'}`}>{fmtDate(r.due_date)}</td>
-                <td className="px-3 py-2"><span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STATUS_CLS[r.status]}`}>{STATUS_LABEL[r.status]}</span>{r.sent_at && <span className="block text-[10px] text-slate-400">envoyée {fmtDate(r.sent_at)}</span>}</td>
+                <td className="px-3 py-2"><span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STATUS_CLS[r.status]}`}>{STATUS_LABEL[r.status]}</span>{r.sent_at && <span className="block text-[10px] text-slate-400">envoyée {fmtDate(r.sent_at)}</span>}{r.einvoice_id ? <span className={`block text-[10px] ${r.einvoice_status && EINVOICE_BAD.test(r.einvoice_status) ? 'text-red-600' : 'text-emerald-700'}`}>e-facture : {einvoiceLabel(r.einvoice_status)}</span> : r.einvoice_error ? <span className="block text-[10px] text-red-600">e-facture : erreur</span> : r.einvoice_requested_at ? <span className="block text-[10px] text-slate-400">e-facture : en cours…</span> : null}</td>
               </tr>
             ))}
           </tbody>
@@ -200,6 +203,21 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
     if (r.error) { onError(r.error); return; }
     if (r.row) { onChange(r.row); onFlash(`Facture ${r.row.number} émise, PDF déposé.`); onIssued(); }
   };
+  const transmit = async () => {
+    if (!confirm(`Transmettre la facture ${inv.number} par la facturation électronique ? Super PDP la convertit en Factur-X, la valide, l'achemine au client (${inv.client.name}) et déclare les données à l'administration. Irréversible.`)) return;
+    setBusy('einvoice');
+    const r = await requestEinvoice(inv);
+    setBusy(null);
+    if (r.error) { onError(r.error); return; }
+    if (r.row) { onChange(r.row); onFlash('Transmission demandée : le serveur convertit, valide et dépose la facture dans les 30 s.'); }
+  };
+  // Transmission en cours : on relit la facture toutes les 5 s jusqu'au résultat (id Super PDP ou erreur).
+  const cbs = useRef({ onChange, onError, onFlash }); cbs.current = { onChange, onError, onFlash };
+  useEffect(() => {
+    if (!inv.einvoice_requested_at || inv.einvoice_id || inv.einvoice_error) return;
+    const t = setInterval(() => { void readSalesInvoice(inv.id).then((r) => { if (r && (r.einvoice_id || r.einvoice_error)) { cbs.current.onChange(r); if (r.einvoice_error) cbs.current.onError(`Transmission refusée : ${r.einvoice_error}`); else cbs.current.onFlash(`Facture ${r.number} transmise — ${einvoiceLabel(r.einvoice_status)}.`); } }); }, 5000);
+    return () => clearInterval(t);
+  }, [inv.id, inv.einvoice_requested_at, inv.einvoice_id, inv.einvoice_error]);
   const openPdf = async () => {
     if (inv.pdf_path) { const u = await invoicePdfUrl(inv.pdf_path); if (u) window.open(u, '_blank'); else onError('PDF introuvable : « Régénérer ».'); return; }
     setBusy('preview');
@@ -227,6 +245,7 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
           <button onClick={() => void openPdf()} disabled={busy === 'preview'} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50">{busy === 'preview' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />} {inv.pdf_path ? 'Voir le PDF' : 'Aperçu PDF'}</button>
           {!draft && inv.number && <button onClick={() => { setBusy('regen'); void regenerateInvoicePdf(inv, cfg).then((e) => { setBusy(null); if (e) onError(e); else onFlash('PDF régénéré.'); }); }} disabled={busy === 'regen'} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50" title="Refaire le PDF à l'identique (même numéro, mêmes données)"><RefreshCw className="w-4 h-4" /> Régénérer</button>}
           {inv.status === 'emise' && <button onClick={() => setMailOpen((o) => !o)} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-brand-ocean bg-white text-brand-ocean hover:bg-blue-50"><Send className="w-4 h-4" /> Envoyer au client</button>}
+          {(inv.status === 'emise' || inv.status === 'payee') && inv.number && !inv.einvoice_id && <button onClick={() => void transmit()} disabled={busy === 'einvoice' || (!!inv.einvoice_requested_at && !inv.einvoice_error)} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-violet-300 bg-white text-violet-800 hover:bg-violet-50 disabled:opacity-50" title="Facturation électronique : Factur-X, acheminement au client par la plateforme agréée, e-reporting à l'administration">{busy === 'einvoice' || (inv.einvoice_requested_at && !inv.einvoice_error) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />} {inv.einvoice_error ? 'Réessayer la transmission' : inv.einvoice_requested_at ? 'Transmission en cours…' : 'Transmettre (e-facture)'}</button>}
           {inv.status === 'emise' && <button onClick={() => { const d = prompt('Date du paiement (AAAA-MM-JJ)', new Date().toISOString().slice(0, 10)); if (d) void save({ status: 'payee', paid_at: new Date(d).toISOString() }); }} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"><Check className="w-4 h-4" /> Payée</button>}
           {inv.status === 'emise' && <button onClick={() => { if (confirm(`Annuler la facture ${inv.number} ? Elle reste dans la liste, barrée (une facture émise ne s'efface jamais) ; émets un avoir si le client l'a reçue.`)) void save({ status: 'annulee' }); }} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-red-300 bg-white text-red-700 hover:bg-red-50"><X className="w-4 h-4" /> Annuler</button>}
           {draft && <button onClick={() => { if (confirm('Supprimer ce brouillon ?')) void deleteDraftInvoice(inv.id).then((e) => (e ? onError(e) : onDeleted())); }} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-red-50 hover:text-red-700"><Trash2 className="w-4 h-4" /> Supprimer</button>}
@@ -304,6 +323,22 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
           </div>
         </div>
       </div>
+
+      {(inv.einvoice_id || inv.einvoice_error) && (
+        <div className={`rounded-lg border px-3 py-2 text-xs space-y-1 ${inv.einvoice_error || (inv.einvoice_status && EINVOICE_BAD.test(inv.einvoice_status)) ? 'border-red-200 bg-red-50/60' : 'border-violet-200 bg-violet-50/40'}`}>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Zap className="w-3.5 h-3.5 text-violet-700" />
+            <span className="font-medium text-slate-800">Facturation électronique</span>
+            {inv.einvoice_id ? <span className="text-slate-600">— {einvoiceLabel(inv.einvoice_status)}{inv.einvoice_sent_at ? ` · transmise le ${fmtDate(inv.einvoice_sent_at)}` : ''}{inv.paid_reported_at ? ' · encaissement déclaré' : ''}</span> : <span className="text-red-700">— {inv.einvoice_error}</span>}
+            {inv.facturx_path && <button onClick={() => void invoicePdfUrl(inv.facturx_path!).then((u) => u && window.open(u, '_blank'))} className="ml-auto text-brand-ocean hover:underline flex items-center gap-1"><FileText className="w-3 h-3" /> Factur-X</button>}
+          </div>
+          {(inv.einvoice_events ?? []).length > 0 && (
+            <ul className="text-slate-600 space-y-0.5">
+              {[...(inv.einvoice_events ?? [])].reverse().map((e, i) => <li key={e.id ?? i}><span className="text-slate-400">{new Date(e.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span> · {einvoiceLabel(e.status_code)}{e.reason ? ` — ${e.reason}` : ''}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
 
       <label className="text-xs text-slate-600 block">Observations (sur la facture)<textarea defaultValue={inv.notes ?? ''} disabled={!draft} onBlur={(e) => e.target.value !== (inv.notes ?? '') && void save({ notes: e.target.value || null })} rows={2} className={`${input} mt-0.5 disabled:bg-slate-50`} /></label>
 

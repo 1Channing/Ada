@@ -20,7 +20,11 @@ export interface SalesInvoiceRow {
   total_ht: number | null; total_vat: number | null; total_ttc: number | null; client: InvoiceClient; vehicle: InvoiceVehicle;
   vies: { checked_at: string | null; valid: boolean | null; name: string | null; address: string | null } | null;
   notes: string | null; pdf_path: string | null; paid_at: string | null; bank_line_id: string | null; sent_at: string | null;
+  /** Facturation électronique (Super PDP, 05/12) : demande, id plateforme, dernier statut, erreur, événements, Factur-X. */
+  einvoice_requested_at?: string | null; einvoice_id?: number | null; einvoice_status?: string | null; einvoice_sent_at?: string | null; einvoice_error?: string | null;
+  einvoice_events?: EinvoiceEvent[]; facturx_path?: string | null; paid_reported_at?: string | null;
 }
+export interface EinvoiceEvent { id?: number; status_code: string; status_text?: string; created_at: string; reason?: string }
 export interface InvoicingConfig { prefix: string; next_number: number; payment_days: number; issuer: InvoiceIssuer }
 
 const EMPTY_CLIENT: InvoiceClient = { name: '', address: '', postal_code: '', city: '', country: '', vat_number: null, siren: null, email: null };
@@ -165,6 +169,20 @@ export async function sendInvoiceToClient(inv: SalesInvoiceRow, to: string, body
   if (error) return /dossier_emails_rattachement/.test(error.message) ? 'La facture n\'est pas rattachée à un dossier : envoi impossible depuis ADA (télécharge le PDF).' : error.message;
   await untyped.from('sales_invoices').update({ sent_at: new Date().toISOString() }).eq('id', inv.id);
   return null;
+}
+
+/** Facturation électronique : demande la transmission par Super PDP (le worker convertit en Factur-X, valide, dépose dans
+ *  les 30 s). Une erreur précédente est effacée : « Réessayer » = la même demande. */
+export async function requestEinvoice(inv: SalesInvoiceRow): Promise<{ row: SalesInvoiceRow | null; error: string | null }> {
+  if (inv.status !== 'emise' && inv.status !== 'payee') return { row: null, error: 'Seule une facture émise se transmet.' };
+  if (inv.einvoice_id) return { row: null, error: 'Déjà transmise.' };
+  const { data, error } = await untyped.from('sales_invoices').update({ einvoice_requested_at: new Date().toISOString(), einvoice_error: null }).eq('id', inv.id).select('*').single();
+  if (error) return { row: null, error: /einvoice_requested_at/.test(error.message) ? 'Facturation électronique : colle le SQL du 05/12 (facturation_electronique) dans l\'éditeur Supabase.' : error.message };
+  return { row: fix(data as Record<string, unknown>), error: null };
+}
+export async function readSalesInvoice(id: string): Promise<SalesInvoiceRow | null> {
+  const { data } = await untyped.from('sales_invoices').select('*').eq('id', id).maybeSingle();
+  return data ? fix(data as Record<string, unknown>) : null;
 }
 
 /** VIES : dépose (ou redemande) la vérification ; le worker répond en quelques secondes. */

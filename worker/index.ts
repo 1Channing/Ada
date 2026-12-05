@@ -28,6 +28,7 @@ import { startPurchaseInvoices } from './purchaseInvoices';
 import { startFeedbackNotifier } from './feedbackNotifier';
 import { startCarteReplies } from './carteReplies';
 import { startVatChecks } from './vatChecks';
+import { startSuperPdp } from './superPdp';
 import { registerAgentRoutes, startAgents } from './agents';
 import { aiStatus } from './agents/claude';
 import { runDealerStock, failStaleStockRuns } from './dealerStock';
@@ -747,6 +748,8 @@ app.listen(PORT, "0.0.0.0", () => {
     startFeedbackNotifier();
     startCarteReplies();
     startVatChecks();
+    // Facturation électronique (05/12) : transmission des factures de vente par Super PDP, statuts, encaissements.
+    startSuperPdp();
     // Boîtes d'Ada et Dana (16/10) : envois validés et synchro Gmail.
     startAgents();
     // Preuve de marché modèle × carburant : première moisson dès que la
