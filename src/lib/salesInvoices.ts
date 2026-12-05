@@ -109,12 +109,15 @@ export function invoiceMissing(inv: { regime: InvoiceRegime; client: InvoiceClie
 }
 
 /** Les lignes d'une facture de vente de véhicule, depuis le dossier : la voiture, puis les frais s'il y en a. */
-export function linesFromDeal(d: { sale_price: number | null; fees: number | null; vehicle: InvoiceVehicle }): InvoiceLine[] {
+/** Les lignes d'un brouillon : le véhicule seul — les frais du dossier ne figurent jamais sur nos factures (Channing, 05/12) ;
+ *  une ligne s'ajoute à la main au besoin. */
+export function linesFromDeal(d: { sale_price: number | null; fees?: number | null; vehicle: InvoiceVehicle }): InvoiceLine[] {
   const out: InvoiceLine[] = [];
   if (d.sale_price != null && d.sale_price > 0) out.push({ label: vehicleLabel(d.vehicle), qty: 1, unit_ht: d.sale_price, vat_rate: 20 });
-  if (d.fees != null && d.fees > 0) out.push({ label: 'Frais (transport, documents)', qty: 1, unit_ht: d.fees, vat_rate: 20 });
   return out;
 }
+/** Le numéro tel qu'il sera attribué : préfixe + numéro sur `digits` chiffres (FAC00000667). */
+export const formatInvoiceNumber = (cfg: { prefix: string; next_number: number; digits?: number }, n = cfg.next_number): string => `${cfg.prefix}${String(n).padStart(cfg.digits ?? 8, '0')}`;
 export function vehicleLabel(v: InvoiceVehicle): string {
   const bits = [[v.brand, v.model].filter(Boolean).join(' ').trim() || 'Véhicule'];
   if (v.vin) bits.push(`VIN ${v.vin}`);

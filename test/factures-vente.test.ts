@@ -1,5 +1,5 @@
 /** Facturation des ventes (04/12) : régimes de TVA, mentions, totaux, manques avant émission, normalisation VIES. */
-import { invoiceTotals, regimeMentions, suggestRegime, invoiceMissing, normVat, splitVat, isEuVat, countryCode, linesFromDeal, dueDateFrom, type InvoiceIssuer, type InvoiceClient, type InvoiceVehicle } from '../src/lib/salesInvoices';
+import { invoiceTotals, regimeMentions, suggestRegime, invoiceMissing, normVat, splitVat, isEuVat, countryCode, linesFromDeal, dueDateFrom, formatInvoiceNumber, type InvoiceIssuer, type InvoiceClient, type InvoiceVehicle } from '../src/lib/salesInvoices';
 let fails = 0;
 const ok = (cond: boolean, what: string, got?: unknown) => { if (cond) console.log(`✓ ${what}`); else { fails++; console.error(`✗ ${what}${got !== undefined ? ` — obtenu : ${JSON.stringify(got)}` : ''}`); } };
 const issuer: InvoiceIssuer = { name: 'MC EXPORT SAS', address: '88bis avenue Jean Boutton', postal_code: '49130', city: 'Les Ponts-de-Cé', country: 'France', siren: '930 338 116', vat_number: 'FR89930338116', rcs: 'RCS Angers 930 338 116', capital: '', email: '', phone: '', iban: '', bic: '' };
@@ -23,7 +23,8 @@ ok(invoiceMissing({ ...base, regime: 'export' }, issuer)[0].includes('dans l\'UE
 ok(invoiceMissing({ ...base, regime: 'marge', client: { ...nl, address: '' }, vehicle: { ...vehicle, vin: null, plate: null } }, issuer).join('|') === 'Adresse du client|VIN ou immatriculation du véhicule', 'marge : adresse et identifiant véhicule manquants');
 ok(invoiceMissing({ ...base, regime: 'marge' }, { ...issuer, siren: '' })[0].startsWith('Réglages'), 'émetteur incomplet : bloquant');
 const ld = linesFromDeal({ sale_price: 30000, fees: 400, vehicle });
-ok(ld.length === 2 && ld[0].unit_ht === 30000 && /BMW iX3 · VIN WBY11AA050CX12345 · immat\. GH-123-JK · 1re MEC 15\/03\/2023 · 25[\s\u202f]000 km/.test(ld[0].label), 'lignes depuis le dossier : véhicule décrit, puis frais', ld[0].label);
+ok(ld.length === 1 && ld[0].unit_ht === 30000 && /BMW iX3 · VIN WBY11AA050CX12345 · immat\. GH-123-JK · 1re MEC 15\/03\/2023 · 25[\s\u202f]000 km/.test(ld[0].label), 'lignes depuis le dossier : le véhicule décrit, seul (les frais ne figurent jamais sur nos factures)', ld[0].label);
 ok(dueDateFrom('2026-12-04', 30) === '2027-01-03', 'échéance à 30 jours');
+ok(formatInvoiceNumber({ prefix: 'FAC', next_number: 667, digits: 8 }) === 'FAC00000667' && formatInvoiceNumber({ prefix: 'FAC', next_number: 667 }) === 'FAC00000667', 'numéro à la formule FAC00000667');
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);

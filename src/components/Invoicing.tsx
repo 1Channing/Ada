@@ -17,7 +17,7 @@ import {
   sendInvoiceToClient, requestVatCheck, readVatCheck, loadInvoicingConfig, saveInvoicingConfig, requestEinvoice, readSalesInvoice, type SalesInvoiceRow, type InvoicingConfig, type DealPick,
 } from '../services/salesInvoices';
 import { einvoiceLabel, EINVOICE_BAD, einvoiceMissing } from '../lib/salesInvoiceEn16931';
-import { REGIMES, REGIME_LABEL, REGIME_HELP, invoiceTotals, invoiceMissing, fmtEur, fmtDate, dueDateFrom, normVat, type InvoiceLine } from '../lib/salesInvoices';
+import { REGIMES, REGIME_LABEL, REGIME_HELP, invoiceTotals, invoiceMissing, fmtEur, fmtDate, dueDateFrom, normVat, formatInvoiceNumber, type InvoiceLine } from '../lib/salesInvoices';
 
 const STATUS_LABEL: Record<SalesInvoiceRow['status'], string> = { brouillon: 'Brouillon', emise: 'Émise', payee: 'Payée', annulee: 'Annulée' };
 const STATUS_CLS: Record<SalesInvoiceRow['status'], string> = { brouillon: 'bg-slate-100 text-slate-700', emise: 'bg-amber-100 text-amber-800', payee: 'bg-emerald-100 text-emerald-800', annulee: 'bg-red-100 text-red-700 line-through' };
@@ -59,7 +59,7 @@ export function Invoicing() {
     <div className="space-y-4">
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm px-4 py-3 flex items-center gap-3 flex-wrap">
         <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2"><FileText className="w-5 h-5 text-brand-ocean" /> Facturation</h2>
-        <span className="text-xs text-slate-500">{counts.emise} émise{counts.emise > 1 ? 's' : ''} en attente de paiement · {fmtEur(totalDue)}{cfg ? ` · prochain numéro ${cfg.prefix}${cfg.next_number}` : ''}</span>
+        <span className="text-xs text-slate-500">{counts.emise} émise{counts.emise > 1 ? 's' : ''} en attente de paiement · {fmtEur(totalDue)}{cfg ? ` · prochain numéro ${formatInvoiceNumber(cfg)}` : ''}</span>
         <div className="ml-auto flex gap-2">
           <button onClick={() => setSettings((s) => !s)} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"><Settings2 className="w-4 h-4" /> Réglages</button>
           <button onClick={() => setPicking(true)} disabled={!cfg} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-brand-ocean hover:bg-brand-encre text-white disabled:opacity-50"><Plus className="w-4 h-4" /> Nouvelle facture</button>
@@ -196,7 +196,7 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
   };
   const issue = async () => {
     if (missing.length) return;
-    if (!confirm(`Émettre cette facture ? Le numéro ${cfg.prefix}${cfg.next_number} sera attribué et la facture ne pourra plus être modifiée, seulement annulée.`)) return;
+    if (!confirm(`Émettre cette facture ? Le numéro ${formatInvoiceNumber(cfg)} sera attribué et la facture ne pourra plus être modifiée, seulement annulée.`)) return;
     setBusy('issue');
     const r = await issueInvoice(inv, cfg);
     setBusy(null);
@@ -347,9 +347,9 @@ function InvoiceEditor({ inv, cfg, me, onChange, onClose, onDeleted, onFlash, on
       {draft && (
         <div className="flex items-start gap-3 flex-wrap border-t border-slate-100 pt-3">
           {missing.length > 0 ? (
-            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /><span>Avant d'émettre : {missing.join(' · ')}.</span></p>
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /><span>Émission bloquée tant qu'il manque : {missing.join(' · ')}.</span></p>
           ) : <p className="text-xs text-emerald-800">Tout y est : la facture peut être émise.</p>}
-          <button onClick={() => void issue()} disabled={missing.length > 0 || busy === 'issue'} className="ml-auto flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-brand-ocean text-white hover:bg-brand-encre disabled:opacity-50">{busy === 'issue' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Émettre {cfg.prefix}{cfg.next_number}</button>
+          <button onClick={() => void issue()} disabled={missing.length > 0 || busy === 'issue'} className="ml-auto flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-brand-ocean text-white hover:bg-brand-encre disabled:opacity-50">{busy === 'issue' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Émettre {formatInvoiceNumber(cfg)}</button>
         </div>
       )}
     </div>

@@ -25,7 +25,7 @@ export interface SalesInvoiceRow {
   einvoice_events?: EinvoiceEvent[]; facturx_path?: string | null; paid_reported_at?: string | null;
 }
 export interface EinvoiceEvent { id?: number; status_code: string; status_text?: string; created_at: string; reason?: string }
-export interface InvoicingConfig { prefix: string; next_number: number; payment_days: number; issuer: InvoiceIssuer }
+export interface InvoicingConfig { prefix: string; next_number: number; /** Chiffres du numéro, complété de zéros (FAC00000667). */ digits: number; payment_days: number; issuer: InvoiceIssuer }
 
 const EMPTY_CLIENT: InvoiceClient = { name: '', address: '', postal_code: '', city: '', country: '', vat_number: null, siren: null, email: null };
 const EMPTY_VEHICLE: InvoiceVehicle = { brand: '', model: '', vin: null, plate: null, first_registration: null, mileage: null };
@@ -44,10 +44,10 @@ export async function loadInvoicingConfig(): Promise<{ cfg: InvoicingConfig | nu
   if (!v) return { cfg: null, error: INVOICING_MISSING_MSG };
   const iss = (v.issuer ?? {}) as Partial<InvoiceIssuer>;
   const issuer: InvoiceIssuer = { name: '', address: '', postal_code: '', city: '', country: 'France', siren: '', vat_number: '', rcs: '', capital: '', email: '', phone: '', iban: '', bic: '', ...Object.fromEntries(Object.entries(iss).map(([k, x]) => [k, typeof x === 'string' ? x : ''])) } as InvoiceIssuer;
-  return { cfg: { prefix: typeof v.prefix === 'string' ? v.prefix : 'FAC', next_number: Number(v.next_number ?? 1), payment_days: Number(v.payment_days ?? 30), issuer }, error: null };
+  return { cfg: { prefix: typeof v.prefix === 'string' ? v.prefix : 'FAC', next_number: Number(v.next_number ?? 1), digits: Number(v.digits ?? 8), payment_days: Number(v.payment_days ?? 30), issuer }, error: null };
 }
 export async function saveInvoicingConfig(cfg: InvoicingConfig): Promise<string | null> {
-  const { error } = await untyped.from('app_config').update({ value: { prefix: cfg.prefix, next_number: cfg.next_number, payment_days: cfg.payment_days, issuer: cfg.issuer }, updated_at: new Date().toISOString() }).eq('key', 'invoicing');
+  const { error } = await untyped.from('app_config').update({ value: { prefix: cfg.prefix, next_number: cfg.next_number, digits: cfg.digits, payment_days: cfg.payment_days, issuer: cfg.issuer }, updated_at: new Date().toISOString() }).eq('key', 'invoicing');
   return error ? error.message : null;
 }
 
