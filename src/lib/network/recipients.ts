@@ -6,8 +6,13 @@
  * leur adresse). Pour une relance, on écrit au DÉCISIONNAIRE : l'acheteur VO d'abord, puis le responsable VO ou la
  * direction, puis l'interlocuteur principal de la fiche ; l'adresse générale sert de repli ; un vendeur VO n'est
  * jamais choisi d'office (il ne décide pas des achats) — on peut toujours le choisir à la main. Pur, sans réseau.
+ *
+ * 05/12 : l'interlocuteur principal n'est rattaché à l'adresse de la fiche que si c'est la sienne (ownAddress) ; une
+ * adresse d'agence ou de service reste une adresse générale, sans nom ni rôle (Ekris : « Robert van der Hoek », directeur
+ * du groupe, était salué et compté comme décideur à nijkerk@ekris.nl, alors que le directeur du site a sa propre adresse).
  */
 import { contactRoleOf, ROLE_RANK, ROLE_LABEL, splitContactName, type ContactRole } from '../agents/campaignContacts';
+import { addressKind } from '../agents/qualification';
 
 export interface PersonLike { name?: string | null; role?: string | null; email?: string | null; phone?: string | null; note?: string | null }
 export interface ContactLike { contact_name: string | null; email: string | null; people?: PersonLike[] | null }
@@ -30,6 +35,23 @@ export interface RecipientOption {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const GENERIC = /^(info|contact|kontakt|verkoop|verkauf|sales|vente|ventes|office|mail|post|hello|admin|service|occasions?|used|vo|bil|salg|myynti|info-?[a-z]*)@/i;
 const roleOf = (name: string | null, role: string | null): ContactRole => contactRoleOf({ contact_name: role?.trim() ? `${name ?? ''} — ${role.trim()}` : (name ?? '') });
+const PARTICLES = new Set(['van', 'von', 'der', 'den', 'de', 'du', 'la', 'le', 'des', 'les', 'di', 'da', 'del', 'ten', 'ter', 'op', 'het', 'zu', 'af']);
+const plain = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Les initiales possibles d'un nom : « Torben Pedersen » → tp (pt, nom d'abord) ; « Robert van der Hoek » → rvdh, rh. */
+function initialsOf(person: string): Set<string> {
+  const words = plain(person).split(/[^a-z]+/).filter(Boolean);
+  const core = words.filter((w) => !PARTICLES.has(w)).map((w) => w[0]).join('');
+  return new Set([words.map((w) => w[0]).join(''), core, [...core].reverse().join('')].filter((x) => x.length >= 2));
+}
+
+/** L'ADRESSE EST-ELLE LA SIENNE ? (05/12) Son nom dedans (« f.lonchampt@ »), « prenom.nom@ », ou ses initiales (« tp@ » pour
+ *  Torben Pedersen) ; pas une adresse d'agence ou de service (« nijkerk@ » pour Robert van der Hoek, « verkoopsuzukiheerlen@ »). */
+export function ownAddress(email: string, person: string): boolean {
+  if (addressKind(email.trim().toLowerCase(), null, person) === 'personne') return true;
+  const local = plain(email.split('@')[0] ?? '').replace(/[^a-z]/g, '');
+  return local.length >= 2 && local.length <= 4 && initialsOf(person).has(local);
+}
 
 /** Toutes les adresses où l'on peut écrire sur cette fiche, dédoublonnées, la meilleure d'abord. */
 export function recipientOptions(c: ContactLike): RecipientOption[] {
@@ -46,9 +68,10 @@ export function recipientOptions(c: ContactLike): RecipientOption[] {
   const mainEmail = (c.email ?? '').trim();
   if (mainEmail) {
     const { person, role: roleText } = splitContactName(c.contact_name);
-    const generic = GENERIC.test(mainEmail) || !person;
-    const role = person ? contactRoleOf({ contact_name: c.contact_name }) : 'inconnu';
-    push({ key: 'main', email: mainEmail, name: person, role, roleText, label: generic ? `Adresse générale — ${mainEmail}` : `${person} · ${ROLE_LABEL[role]} — ${mainEmail}`, main: true, generic });
+    // L'interlocuteur n'est salué et compté comme décideur à cette adresse que si elle est la sienne (05/12).
+    const own = !!person && !GENERIC.test(mainEmail) && ownAddress(mainEmail, person);
+    const role = own ? contactRoleOf({ contact_name: c.contact_name }) : 'inconnu';
+    push({ key: 'main', email: mainEmail, name: own ? person : null, role, roleText: own ? roleText : null, label: own ? `${person} · ${ROLE_LABEL[role]} — ${mainEmail}` : `Adresse générale — ${mainEmail}`, main: true, generic: !own });
   }
   return out.sort((a, b) => rank(a) - rank(b));
 }

@@ -1,7 +1,7 @@
 /** « Cherche » et diffusion par marques (04/12) : marques déduites ou posées, audience d'une offre, paragraphe véhicules. */
 import { soldBrands, wantedBrands, wantedIsDeduced, audienceFor, brandsOfVehicles, vehiclesParagraph } from '../src/lib/network/wanted';
 import type { ExchangeSummary } from '../src/lib/network/exchanges';
-import { directRecipient } from '../src/lib/network/recipients';
+import { directRecipient, defaultRecipient, recipientFirstName } from '../src/lib/network/recipients';
 let fails = 0;
 const ok = (cond: boolean, what: string, got?: unknown) => { if (cond) console.log(`✓ ${what}`); else { fails++; console.error(`✗ ${what}${got !== undefined ? ` — obtenu : ${JSON.stringify(got)}` : ''}`); } };
 const NOW = Date.parse('2026-12-04T12:00:00Z');
@@ -34,5 +34,17 @@ const seller = { name: 'Garage X', contact_name: 'Marc — vendeur', email: 'mar
 ok(directRecipient(generic) === null && directRecipient(seller) === null, 'adresse générale ou vendeur : pas de décideur → hors diffusion');
 ok(directRecipient(josip)?.email === 'josip.jelica@reiterer.bmw.at' && directRecipient(josip)?.role === 'responsable', 'manager nommé à son adresse → décideur', directRecipient(josip));
 ok(directRecipient(buyer)?.role === 'acheteur', 'acheteur VO nommé sur l\'adresse principale → décideur', directRecipient(buyer));
+// 05/12 : l'adresse de la fiche n'est celle du contact que si c'est la sienne (son nom, prenom.nom@, ses initiales) ;
+// une adresse d'agence ou de service n'en fait pas un décideur joignable, et la relance n'y salue personne par son prénom.
+const ekris = { name: 'Ekris Nijkerk', contact_name: 'Robert van der Hoek — acheteur VO du groupe « International Purchasing Manager »', email: 'nijkerk@ekris.nl', people: [{ name: 'Henk van Lindenberg', role: 'vestigingsdirecteur (directeur du site)', email: 'henk.vanlindenberg@ekris.nl' }] };
+const ekrisSeul = { ...ekris, people: [] };
+ok(directRecipient(ekris)?.email === 'henk.vanlindenberg@ekris.nl' && directRecipient(ekris)?.role === 'responsable', 'Ekris : le directeur du site à son adresse, pas l\'acheteur du groupe à l\'adresse de l\'agence', directRecipient(ekris));
+ok(directRecipient(ekrisSeul) === null, 'adresse d\'agence seule (nijkerk@) : pas de décideur → hors diffusion', directRecipient(ekrisSeul));
+ok(defaultRecipient(ekrisSeul)?.generic === true && recipientFirstName(defaultRecipient(ekrisSeul)) === '', 'relance à l\'adresse d\'agence : marquée générale, sans prénom (« Beste, »)', defaultRecipient(ekrisSeul));
+ok(directRecipient({ name: 'Mengelers Suzuki', contact_name: 'Kenny Konings — responsable occasions', email: 'verkoopsuzukiheerlen@mengelers.nl', people: [] }) === null, 'adresse de service (verkoopsuzukiheerlen@) : pas la sienne');
+ok(directRecipient({ name: 'RSA Bil Oslo', contact_name: 'Tommy Vindheim — responsable VO', email: 'tore.fjellheim@rsabil.no', people: [] }) === null, 'l\'adresse nominative de quelqu\'un d\'autre : pas la sienne');
+ok(directRecipient({ name: 'X', contact_name: 'Torben Pedersen — chef des ventes VO', email: 'tp@x.dk', people: [] })?.email === 'tp@x.dk', 'ses initiales (tp@ pour Torben Pedersen) : son adresse');
+ok(directRecipient({ name: 'X', contact_name: 'Robert van der Hoek — directeur', email: 'rvdh@x.nl', people: [] })?.name === 'Robert van der Hoek', 'initiales avec particules (rvdh@) : son adresse');
+ok(directRecipient({ name: 'X', contact_name: 'Kovács Gábor — responsable VO', email: 'kg@x.hu', people: [] })?.role === 'responsable', 'nom de famille d\'abord (kg@ pour Kovács Gábor) : son adresse');
 console.log(`\n${fails === 0 ? 'Tout est bon.' : `${fails} échec(s).`}`);
 if (fails) process.exit(1);
