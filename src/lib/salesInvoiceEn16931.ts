@@ -82,7 +82,7 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
       vat_identifier: normVat(i.vat_number),
       ...(i.capital ? { additional_legal_information: `${i.rcs}${i.capital ? ` – Capital ${i.capital}` : ''}` } : { additional_legal_information: i.rcs }),
       postal_address: { address_line1: i.address, post_code: i.postal_code, city: i.city, country_code: 'FR' },
-      contact: { name: i.name, ...(i.email ? { email: i.email } : {}), ...(i.phone ? { telephone: i.phone } : {}) },
+      contact: { contact_point: i.name, ...(i.email ? { email_address: i.email } : {}), ...(i.phone ? { phone_number: i.phone } : {}) },
     },
     buyer: {
       name: c.name,
@@ -90,13 +90,13 @@ export function buildEn16931(inv: En16931Input): Record<string, unknown> {
       ...(buyerCc === 'FR' && buyerSiren.length >= 9 ? { legal_registration_identifier: { scheme: '0002', value: buyerSiren.slice(0, 9) } } : {}),
       ...(buyerVat ? { vat_identifier: buyerVat } : {}),
       postal_address: { address_line1: c.address, post_code: c.postal_code, city: c.city, country_code: buyerCc },
-      ...(c.email ? { contact: { name: c.name, email: c.email } } : {}),
+      ...(c.email ? { contact: { contact_point: c.name, email_address: c.email } } : {}),
     },
     lines,
     vat_break_down: [{ vat_category_code: cat.code, vat_category_rate: cat.rate, vat_category_taxable_amount: dec(vatTaxable), vat_category_tax_amount: dec(inv.totals.vat), ...(cat.reason ? { vat_exemption_reason: cat.reason } : {}), ...(cat.reasonCode ? { vat_exemption_reason_code: cat.reasonCode } : {}) }],
     totals: { sum_invoice_lines_amount: dec(inv.totals.ht), total_without_vat: dec(inv.totals.ht), total_vat_amount: { value: dec(inv.totals.vat), currency_code: 'EUR' }, total_with_vat: dec(inv.totals.ttc), paid_amount: '0.00', amount_due_for_payment: dec(inv.totals.ttc) },
     payment_terms: `Paiement par virement${inv.due_date ? ` avant le ${inv.due_date}` : ''}. Aucun escompte.`,
-    ...(i.iban ? { payment_instructions: { payment_means_type_code: '30', payment_means_text: 'Virement', remittance_information: inv.number, credit_transfers: [{ payment_account_identifier: i.iban.replace(/\s/g, ''), payment_account_name: i.name, ...(i.bic ? { payment_service_provider_identifier: i.bic } : {}) }] } } : { payment_instructions: { payment_means_type_code: '30', payment_means_text: 'Virement', remittance_information: inv.number } }),
+    ...(i.iban ? { payment_instructions: { payment_means_type_code: '30', payment_means_text: 'Virement', remittance_information: inv.number, credit_transfers: [{ payment_account_identifier: { scheme: 'IBAN', value: i.iban.replace(/\s/g, '') }, payment_account_name: i.name, ...(i.bic ? { payment_service_provider_identifier: i.bic } : {}) }] } } : { payment_instructions: { payment_means_type_code: '30', payment_means_text: 'Virement', remittance_information: inv.number } }),
     notes,
   };
   return out;
