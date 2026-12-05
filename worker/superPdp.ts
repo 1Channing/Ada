@@ -61,8 +61,16 @@ const errText = async (res: Response): Promise<string> => { const t = (await res
 
 export function startSuperPdp(): void {
   const cfg = superPdpConfig();
-  if (!cfg) { console.log('[SUPERPDP] éteint : pas d\'identifiants (SUPERPDP_CLIENT_ID / SUPERPDP_CLIENT_SECRET)'); }
-  else console.log(`[SUPERPDP] facturation électronique active — mode ${cfg.mode}, ${cfg.endpoint} (poll 30 s)`);
+  if (!cfg) { console.warn('[SUPERPDP] éteint : pas d\'identifiants (SUPERPDP_CLIENT_ID / SUPERPDP_CLIENT_SECRET)'); }
+  else {
+    console.log(`[SUPERPDP] facturation électronique active — mode ${cfg.mode}, ${cfg.endpoint} (poll 30 s)`);
+    // Preuve au démarrage : l'entreprise vue par Super PDP avec ces identifiants (nom, SIREN, environnement).
+    void api(cfg, '/v1.beta/companies/me').then(async (res) => {
+      if (!res.ok) { console.warn(`[SUPERPDP] identifiants ${cfg.mode} refusés (http ${res.status}) : ${await errText(res)}`); return; }
+      const c = (await res.json()) as { formal_name?: string; trade_name?: string; number?: string; env?: string };
+      console.warn(`[SUPERPDP] connecté en ${cfg.mode} : ${c.formal_name ?? c.trade_name ?? '?'} (${c.number ?? '?'}, environnement ${c.env ?? '?'})`);
+    }).catch((e) => console.warn(`[SUPERPDP] connexion impossible : ${e instanceof Error ? e.message : String(e)}`));
+  }
   setInterval(() => void tick(), POLL_MS);
 }
 
